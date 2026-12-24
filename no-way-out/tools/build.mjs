@@ -12,6 +12,12 @@ const watch = process.argv.includes('--watch');
   const ids = fs.existsSync(vdir0) ? fs.readdirSync(vdir0).filter((f) => f.endsWith('.mp3')).map((f) => f.replace(/\.mp3$/, '')) : [];
   fs.writeFileSync(path.join(root, 'src/data/story/voicemanifest.js'), '// Automatisch erzeugt (tools/build.mjs): verfügbare Sprachaufnahmen in assets/audio\nexport const VOICE_IDS = new Set(' + JSON.stringify(ids) + ');\n');
 }
+// Klang-Manifest erzeugen (aufgenommene Geräusche in assets/sfx)
+{
+  const sdir = path.join(root, 'assets/sfx');
+  const ids = fs.existsSync(sdir) ? fs.readdirSync(sdir).filter((f) => f.endsWith('.mp3')).map((f) => f.replace(/\.mp3$/, '')) : [];
+  fs.writeFileSync(path.join(root, 'src/data/story/sfxmanifest.js'), '// Automatisch erzeugt (tools/build.mjs): aufgenommene Klänge in assets/sfx\nexport const SFX_IDS = new Set(' + JSON.stringify(ids) + ');\n');
+}
 const opts = {
   entryPoints: [path.join(root, 'src/main.js')],
   bundle: true, format: 'iife', target: ['es2020'],
@@ -36,11 +42,18 @@ if (fs.existsSync(vdir)) {
 }
 // Wichtig: Ersetzung per Funktion. Bei einem Ersetzungs-Text würden Zeichenfolgen wie „$&“ im
 // minifizierten Code als Platzhalter gelesen und HTML mitten in den Code einfügen.
+let sfx = '';
+const sdir2 = path.join(root, 'assets/sfx');
+if (fs.existsSync(sdir2)) {
+  const map = {};
+  for (const f of fs.readdirSync(sdir2).filter((f) => f.endsWith('.mp3'))) map[f.replace(/\.mp3$/, '')] = fs.readFileSync(path.join(sdir2, f)).toString('base64');
+  if (Object.keys(map).length) sfx = `<script>window.NWO_SFX=${JSON.stringify(map)};</script>`;
+}
 const single = html
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>${css}</style>`)
-  .replace('<script src="dist/game.js"></script>', () => `${voice}<script>${js.replace(/<\/script>/gi, () => '<\\/script>')}</script>`);
+  .replace('<script src="dist/game.js"></script>', () => `${voice}${sfx}<script>${js.replace(/<\/script>/gi, () => '<\\/script>')}</script>`);
 // Prüfen, dass der Code unverändert in der Einzeldatei steckt
 if (!single.includes(js.replace(/<\/script>/gi, () => '<\\/script>'))) throw new Error('Einzeldatei: eingebetteter Code weicht vom Bundle ab');
-if ((single.match(/<\/script>/gi) || []).length !== (voice ? 2 : 1)) throw new Error('Einzeldatei: unerwartete </script>-Anzahl');
+if ((single.match(/<\/script>/gi) || []).length !== 1 + (voice ? 1 : 0) + (sfx ? 1 : 0)) throw new Error('Einzeldatei: unerwartete </script>-Anzahl');
 fs.writeFileSync(path.join(root, 'NoWayOut.html'), single);
 console.log('Einzeldatei:', (fs.statSync(path.join(root, 'NoWayOut.html')).size / 1024 / 1024).toFixed(2), 'MB');

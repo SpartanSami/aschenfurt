@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/rng.js';
 import { VOICE_IDS } from '../data/story/voicemanifest.js';
+import { SampleBank, SAMPLES, FALLBACK, ZVOICE, CORE } from './samples.js';
 
 const SR = 44100;
 // iPhone / iPad (iPadOS meldet sich als Mac mit Touch-Bildschirm)
@@ -209,7 +210,12 @@ export class AudioEngine {
     // Zombie-Stimmen vorab erzeugen
     this.zVoices = { idle: [], alert: [], attack: [], chase: [], search: [] };
     for (const k of Object.keys(this.zVoices)) for (let i = 0; i < (k === 'idle' ? 6 : 3); i++) this.zVoices[k].push(zombieVoice(c, k, Math.random()));
+    // Aufgenommene Klänge im Hintergrund laden – bis dahin spielen die synthetischen
+    this.bank = new SampleBank(this);
+    this.bank.preload(CORE);
   }
+  // Raumatmosphäre und Musik eines Abschnitts vorladen, alte freigeben
+  prepareChapter(files) { if (!this.bank) return; this.bank.retain([...files, 'mus_menu']); this.bank.preload(files); }
 
   setReverb(seconds, decay) {
     if (!this.ctx) return;
@@ -264,14 +270,17 @@ export class AudioEngine {
   // Spielt einen Klang (optional räumlich mit Wanddämpfung)
   play(name, o = {}) {
     if (!this.ready) return null;
-    const b = o.buffer || this.get(name, o.variant || 0);
+    let b = o.buffer || null, sg = 1;
+    if (!b && name && this.bank && SAMPLES[name]) { b = this.bank.forName(name); if (b) sg = this.bank.gain(name); }
+    if (!b && name in FALLBACK) { name = FALLBACK[name]; if (!name) return null; }
+    if (!b) b = this.get(name, o.variant || 0);
     if (!b) return null;
     const c = this.ctx;
     const src = c.createBufferSource();
     src.buffer = b;
     src.playbackRate.value = (o.rate || 1) * (o.jitter ? 1 + (Math.random() - 0.5) * o.jitter : 1);
     if (o.loop) src.loop = true;
-    const g = c.createGain(); g.gain.value = o.vol ?? 1;
+    const g = c.createGain(); g.gain.value = (o.vol ?? 1) * sg;
     let out = g;
     src.connect(g);
     let panner = null, filt = null;
@@ -299,12 +308,15 @@ export class AudioEngine {
 
   footstep(surface, vol) {
     const v = Math.floor(Math.random() * 4);
-    const name = 'step_' + (surface === 'concrete' ? 'concrete' : surface === 'metal' ? 'metal' : surface === 'gravel' ? 'gravel' : surface === 'wet' ? 'wet' : 'hard');
+    const name = 'step_' + (surface === 'concrete' ? 'concrete' : surface === 'metal' ? 'metal' : surface === 'gravel' ? 'gravel' : surface === 'wet' ? 'wet' : surface === 'wood' ? 'wood' : 'hard');
     this.play(name, { variant: v, vol: vol * 0.55, jitter: 0.12, reverbSend: 0.3 });
   }
 
-  zombie(kind, pos, vol = 1) {
+  zombie(kind, pos, vol = 1, pitch = 1) {
     if (!this.ready) return null;
+    const list = ZVOICE[kind] || ZVOICE.idle;
+    const smp = this.bank && this.bank.pick(list);
+    if (smp) return this.play(null, { buffer: smp, pos, vol: vol * 1.15, rate: (0.92 + Math.random() * 0.16) * pitch, ref: 1.4, rolloff: 1.05, reverbSend: 0.45 });
     const arr = this.zVoices[kind] || this.zVoices.idle;
     const b = arr[Math.floor(Math.random() * arr.length)];
     return this.play(null, { buffer: b, pos, vol, rate: 0.9 + Math.random() * 0.2, ref: 1.2, rolloff: 1.1 });
@@ -313,6 +325,14 @@ export class AudioEngine {
   // Dauerschleife (Ambiente, Alarm, Regen) mit Ein-/Ausblenden
   loop(id, name, o = {}) {
     if (!this.ready) return;
+    // Aufgenommene Schleife noch nicht geladen: erst laden, dann starten (statt dauerhaft synthetisch zu laufen)
+    const files = SAMPLES[name];
+    if (files && this.bank && !this.loops.has(id) && this.bank.has(files[0]) && !this.bank.buf.has(files[0])) {
+      const ph = { gain: { gain: { setTargetAtTime() {} } }, panner: null, cancelled: false, stop() { this.cancelled = true; } };
+      this.loops.set(id, ph);
+      this.bank.load(files[0]).then(() => { if (!ph.cancelled && this.loops.get(id) === ph) { this.loops.delete(id); this.loop(id, name, o); } });
+      return ph;
+    }
     if (this.loops.has(id)) { const l = this.loops.get(id); l.gain.gain.setTargetAtTime(o.vol ?? 1, this.ctx.currentTime, 0.5); if (o.pos && l.panner) { l.panner.positionX.value = o.pos.x; l.panner.positionY.value = o.pos.y; l.panner.positionZ.value = o.pos.z; } return l; }
     const h = this.play(name, { ...o, loop: true, vol: 0, bus: o.bus || 'amb' });
     if (!h) return;
@@ -463,6 +483,38 @@ class MusicDirector {
     this.a.play(kind, { bus: 'music', vol: 0.75, reverbSend: 0.8 });
   }
   setForced(level) { this.forced = level; }
+  // Aufgenommene Musikflächen (Erkundung, Spannung, Jagd, Boss, Menü) als Endlosschleifen mit eigener Lautstärke
+  _layer(name) {
+    if (!this.samples) this.samples = {};
+    if (this.samples[name]) return this.samples[name];
+    const b = this.a.bank && this.a.bank.buf.get(name);
+    if (!b) { if (this.a.bank) this.a.bank.preload([name]); return null; }
+    const c = this.c, src = c.createBufferSource(); src.buffer = b; src.loop = true;
+    const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.out); src.start(0, Math.random() * b.duration);
+    return (this.samples[name] = { src, g });
+  }
+  _drop(name) { const l = this.samples && this.samples[name]; if (l) { try { l.src.stop(); } catch (e) { /* */ } l.g.disconnect(); delete this.samples[name]; } }
+  // Menümusik an/aus
+  menu(on) {
+    if (!this.started) this.start();
+    const l = this._layer('mus_menu'); const t = this.c.currentTime;
+    if (l) l.g.gain.setTargetAtTime(on ? 0.7 : 0, t, on ? 1.5 : 0.6);
+    for (const g of [this.drone.g, this.tension.g, this.chaseGain]) if (on) g.gain.setTargetAtTime(0, t, 0.5);
+    if (on && this.samples) for (const k of ['mus_explore', 'mus_tension', 'mus_chase', 'mus_boss']) if (this.samples[k]) this.samples[k].g.gain.setTargetAtTime(0, t, 0.6);
+  }
+  _samplesUpdate(I, hidden, quiet, chase, boss) {
+    const t = this.c.currentTime, ex = this._layer('mus_explore'), te = this._layer('mus_tension'), ch = I > 1.6 || chase > 0 ? this._layer('mus_chase') : (this.samples && this.samples.mus_chase), bo = boss ? this._layer('mus_boss') : (this.samples && this.samples.mus_boss);
+    if (!ex || !te) return false;
+    const set = (l, v, tc = 0.9) => { if (l) l.g.gain.setTargetAtTime(v, t, tc); };
+    const calm = I < 0.5 ? 1 - I : Math.max(0, 0.5 - (I - 0.5) * 0.4);
+    const b = boss ? 1 : 0;
+    set(ex, (1 - b) * calm * (hidden ? 0.25 : 0.55) * quiet, 1.4);
+    set(te, (1 - b) * clamp((I - 0.6) / 1.2, 0, 1) * (hidden ? 0.4 : 0.7) * (I > 2.6 ? 0.35 : 1), 0.8);
+    set(ch, (1 - b) * chase * 0.8, 0.35);
+    set(bo, b * 0.85, 0.6);
+    if (this.samples.mus_menu) { this.samples.mus_menu.g.gain.setTargetAtTime(0, t, 0.6); }
+    return true;
+  }
   update(dt, game) {
     if (!this.started) this.start();
     this.time += dt;
@@ -478,11 +530,14 @@ class MusicDirector {
     this.intensity += (target - this.intensity) * Math.min(1, dt * up);
     const I = this.intensity;
     const ex = I < 0.5 ? 1 - I : Math.max(0, 0.5 - (I - 0.5) * 0.5);
-    this.drone.g.gain.setTargetAtTime((hidden ? 0.2 : 0.4) * ex * (game.musicQuiet ? 0.3 : 1), t, 0.8);
-    this.tension.g.gain.setTargetAtTime(clamp((I - 0.6) / 1.4, 0, 1) * (hidden ? 0.2 : 0.35) * (I > 2.6 ? 0.6 : 1), t, 0.6);
+    const chaseNow = clamp((I - 2.0) / 0.8, 0, 1) * (hidden ? 0.05 : 1);
+    const smp = this._samplesUpdate(I, hidden, game.musicQuiet ? 0.3 : 1, chaseNow, !!game.bossFight);
+    const syn = smp ? 0 : 1;     // synthetische Flächen nur, solange die Aufnahmen fehlen
+    this.drone.g.gain.setTargetAtTime(syn * (hidden ? 0.2 : 0.4) * ex * (game.musicQuiet ? 0.3 : 1), t, 0.8);
+    this.tension.g.gain.setTargetAtTime(syn * clamp((I - 0.6) / 1.4, 0, 1) * (hidden ? 0.2 : 0.35) * (I > 2.6 ? 0.6 : 1), t, 0.6);
     this.tension.f.frequency.setTargetAtTime(350 + I * 150, t, 0.8);
     const chase = clamp((I - 2.0) / 0.8, 0, 1) * (hidden ? 0.05 : 1);
-    this.chaseGain.gain.setTargetAtTime(chase * 0.4, t, 0.3);
+    this.chaseGain.gain.setTargetAtTime(syn * chase * 0.4, t, 0.3);
     this.chaseFilter.frequency.setTargetAtTime(450 + chase * 650, t, 0.3);
     // Herzschlag beim Verstecken oder bei schwerer Verletzung
     const hb = (hidden && threat >= 1 ? 0.8 : 0) + (game.player && game.player.healthState === 'severe' ? 0.5 : 0) + (I > 2.5 ? 0.3 : 0);
@@ -493,7 +548,7 @@ class MusicDirector {
     } else if (hb <= 0) this.nextHB = Math.max(this.nextHB, t);
     // Bass-Ostinato
     while (this.nextBeat < t + 0.2) {
-      if (chase > 0.02) this._chaseNote(this.nextBeat, this.beat);
+      if (chase > 0.02 && syn) this._chaseNote(this.nextBeat, this.beat);
       this.beat++;
       this.nextBeat += 60 / 132 / 2;
     }
@@ -501,7 +556,7 @@ class MusicDirector {
     this.nextNote -= dt;
     if (this.nextNote <= 0) {
       this.nextNote = 9 + Math.random() * 14;
-      if (I < 0.8 && !hidden && Math.random() < 0.7) this._piano([55, 58.3, 65.4, 73.4, 77.8][Math.floor(Math.random() * 5)] * (Math.random() < 0.5 ? 2 : 4));
+      if (syn && I < 0.8 && !hidden && Math.random() < 0.7) this._piano([55, 58.3, 65.4, 73.4, 77.8][Math.floor(Math.random() * 5)] * (Math.random() < 0.5 ? 2 : 4));
     }
   }
   _chaseNote(time, i) {

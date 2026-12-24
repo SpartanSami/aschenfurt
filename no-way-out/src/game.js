@@ -12,6 +12,7 @@ import { TouchControls } from './ui/touch.js';
 import { PhoneUI } from './ui/phoneui.js';
 import { FX } from './render/fx.js';
 import { FlashBeam } from './render/beam.js';
+import { chapterAudio } from './systems/samples.js';
 import { AudioEngine } from './systems/audio.js';
 import { Phone } from './systems/phone.js';
 import { AutoMap } from './systems/automap.js';
@@ -122,6 +123,8 @@ export class Game {
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
     this.menu.showMain();
+    const first = () => { this.audio.init(); window.removeEventListener('pointerdown', first); window.removeEventListener('keydown', first); };
+    window.addEventListener('pointerdown', first); window.addEventListener('keydown', first);
   }
 
   // ---------------- Einstellungen ----------------
@@ -259,6 +262,7 @@ export class Game {
       if (env.reverb) this.audio.setReverb(env.reverb[0], env.reverb[1]);
       if (env.reverbMix != null) this.audio.setReverbMix(env.reverbMix);
     } catch (e) { console.warn('Hall konnte nicht gesetzt werden', e); }
+    this.audio.prepareChapter(chapterAudio(id));
     if (chapter.ambience) chapter.ambience(this);
     for (const e of level.emitters) this._startEmitter(e);
     this.audio.music && this.audio.music.setForced(null);
@@ -767,6 +771,8 @@ export class Game {
       for (const z of this.zombies) if (z.alive) z.update(dt * 0.5);
       this.fx.update(dt);
     } else if (this.mode === 'ending' || this.mode === 'menu') {
+      // Menü- und Abspannmusik (alle 0,5 s nachregeln, bis die Aufnahme geladen ist)
+      if (this.audio.ready && this.audio.music && (this._menuMusT = (this._menuMusT || 0) - dt) <= 0) { this._menuMusT = 0.5; this.audio.music.menu(true); }
       this.fx.update && this.level && this.fx.update(dt);
       if (this.mode === 'ending' && this.menu._endingNext && inp.padPressed('interact')) this.menu._endingNext();
     } else if (this.mode === 'paused') {

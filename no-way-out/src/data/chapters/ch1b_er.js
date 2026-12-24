@@ -257,7 +257,7 @@ export default {
   },
 
   ambience(g) {
-    g.audio.loop('amb', 'hvac_loop', { vol: 0.3, bus: 'amb', reverb: false });
+    g.audio.loop('amb', 'hvac_loop', { vol: 0.45, bus: 'amb', reverb: false });
   },
 
   onLoad(c, info) {

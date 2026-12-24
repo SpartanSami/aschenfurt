@@ -182,9 +182,7 @@ export default {
   },
 
   ambience(g) {
-    g.audio.loop('amb', 'wind_loop', { vol: 0.35, bus: 'amb', reverb: false });
-    g.audio.loop('rain', 'rain_loop', { vol: 0.55, bus: 'amb', reverb: false });
-    g.audio.loop('siren', 'siren_far', { vol: 0.25, bus: 'amb' });
+    g.audio.loop('amb', 'amb_city', { vol: 0.7, bus: 'amb', reverb: false });
   },
 
   onLoad(c, info) {

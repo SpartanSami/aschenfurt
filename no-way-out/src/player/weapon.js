@@ -54,7 +54,7 @@ export class Weapon {
         if (this.reloadT <= 0) {
           const n = Math.min(MAG - this.mag, this.reserve);
           this.mag += n; this.reserve -= n;
-          g.audio.play('reload_end', { vol: 0.7 });
+          if (!g.audio.bank?.buf.has('reload_1')) g.audio.play('reload_end', { vol: 0.7 });   // die Aufnahme enthält das Durchladen schon
           this.readyT = 1.2;
         }
       }
@@ -141,7 +141,7 @@ export class Weapon {
     } else if (wall < RANGE) {
       tmpA.copy(tmpO).addScaledVector(tmpD, wall - 0.03);
       g.fx.puff(tmpA.x, tmpA.y, tmpA.z, { n: 18, w: 0.15, d: 0.15, size: 0.08, life: 0.7, color: 0xb8b0a0 });
-      g.audio.play('click', { pos: tmpA.clone(), vol: 0.4 });
+      g.audio.play('ricochet', { pos: tmpA.clone(), vol: 0.5, jitter: 0.1 });
       this._mark(wh, tmpO, tmpD, 'hole', 0.05 + Math.random() * 0.02);
     }
     if (this.mag === 0 && this.reserve > 0) setTimeout(() => this.startReload(), 250);

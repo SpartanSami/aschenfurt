@@ -70,6 +70,7 @@ export class Zombie {
   setState(s) {
     if (this.state === s) return;
     const prev = this.state;
+    if (prev === ZS.DORMANT) this._stopFeed();
     this.state = s; this.stateT = 0;
     this.path = null;
     if (s === ZS.CHASE && prev !== ZS.ATTACK && prev !== ZS.STAGGER && prev !== ZS.GRAB && prev !== ZS.BASH) {
@@ -292,7 +293,7 @@ export class Zombie {
     switch (this.state) {
       case ZS.IDLE: this._idle(dt); break;
       case ZS.PATROL: this._patrol(dt); break;
-      case ZS.DORMANT: this.speed = 0; m.mode = 'idle'; if (this.def.pose === 'kneel' || this.def.pose === 'sitting') this._dormantSight(); break;
+      case ZS.DORMANT: this.speed = 0; m.mode = 'idle'; if (this.def.pose === 'kneel') this._feedSound(); if (this.def.pose === 'kneel' || this.def.pose === 'sitting') this._dormantSight(); break;
       case ZS.GETUP:
         this.speed = 0; m.mode = 'idle';
         if (m.standUp(dt, type.getup)) { this.setState(this.afterGetup || ZS.INVESTIGATE); if (this.state === ZS.CHASE || this.state === ZS.ALERT) game.audio.zombie('alert', tmpV.set(this.pos.x, this.pos.y + 1.4, this.pos.z), 1); }
@@ -595,7 +596,7 @@ export class Zombie {
       this.poolDir = [dirs[style][0] * 0.95, dirs[style][1] * 0.95];
     }
     game.state.removed.add(this.id);
-    game.audio.zombie('chase', tmpV.set(this.pos.x, this.pos.y + 1.4, this.pos.z), 0.7);
+    game.audio.zombie(this.type.voice ? this.type.voice + '_death' : 'death', tmpV.set(this.pos.x, this.pos.y + 1.2, this.pos.z), 1);
     setTimeout(() => { if (this.dead) game.audio.play('land', { pos: tmpV.set(this.pos.x, this.pos.y + 0.2, this.pos.z), vol: 0.7 }); }, this.type.crawl ? 150 : 650);
     // Blutlache breitet sich unter dem Körper aus
     try { this.pool = game.level.addDecal({ kind: 'blood_pool', x: this.pos.x + this.poolDir[0], z: this.pos.z + this.poolDir[1], size: 1.5, rot: this.rng.range(0, 6.28) }); if (this.pool) this.pool.scale.setScalar(0.05); } catch (e) { this.pool = null; }
@@ -612,8 +613,16 @@ export class Zombie {
     this.root.position.copy(this.pos);
   }
 
+  _feedSound() {
+    if (this._feedT > this.time) return; this._feedT = this.time + 0.5;
+    const c = this.game.camera.position, near = Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 14;
+    const id = 'feed_' + this.id;
+    if (near && !this._feeding) { this._feeding = true; this.game.audio.loop(id, 'z_feed', { pos: tmpV.set(this.pos.x, this.pos.y + 0.6, this.pos.z).clone(), vol: 0.55, bus: 'sfx', ref: 1.2, rolloff: 1.8 }); }
+    else if (!near && this._feeding) { this._feeding = false; this.game.audio.stopLoop(id, 0.5); }
+  }
+  _stopFeed() { if (this._feeding) { this._feeding = false; this.game.audio.stopLoop('feed_' + this.id, 0.3); } }
   despawn() {
-    this.alive = false;
+    this.alive = false; this._stopFeed();
     this.game.scene.remove(this.root);
   }
 }
