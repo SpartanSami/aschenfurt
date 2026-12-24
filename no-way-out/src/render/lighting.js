@@ -56,6 +56,8 @@ export class LightSystem {
 
   _flicker(f, dt, px, pz) {
     f.timer -= dt * f.speed;
+    // Einstellung „Flackerlicht abmildern“: Blinken wird zu ruhigem An- und Abschwellen
+    if (this.calm && (f.mode === 'strobe' || f.mode === 'broken' || f.mode === 'flicker' || f.mode === 'rotate')) return f.mode === 'broken' ? 0.3 + 0.25 * Math.sin(this.time * 0.9 + f.phase) : 0.7 + 0.3 * Math.sin(this.time * 1.1 + f.phase);
     switch (f.mode) {
       case 'steady': return 1;
       case 'off': return 0;

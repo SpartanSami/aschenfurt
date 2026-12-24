@@ -8,7 +8,7 @@ export class Inventory {
   canAdd(type) { const info = ITEM_INFO[type]; return !info || !info.max || this.count(type) < info.max; }
   add(type, id = null, name = null) {
     const info = ITEM_INFO[type] || {};
-    if (info.kind === 'heal') {
+    if (info.kind === 'heal' || info.kind === 'blade') {
       if (!this.canAdd(type)) return false;
       this.counts[type] = this.count(type) + 1;
       return true;

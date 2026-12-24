@@ -4,7 +4,7 @@
 // und bei einem Tod nicht zurückgesetzt.
 
 export function freshStats(from = 'ch1') {
-  return { time: 0, deaths: 0, shots: 0, hits: 0, heads: 0, kills: 0, heals: 0, from };
+  return { time: 0, deaths: 0, shots: 0, hits: 0, heads: 0, kills: 0, stealth: 0, heals: 0, from };
 }
 
 export function fmtTime(sec) {

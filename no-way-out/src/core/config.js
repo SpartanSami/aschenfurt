@@ -75,6 +75,9 @@ export const DEFAULT_SETTINGS = {
   invertY: false,
   fov: 72,
   headBob: 1.0,
+  shake: 1.0,             // Erschütterungen bei Treffern und Schüssen (0 = aus)
+  centerDot: false,       // fester Punkt in der Bildmitte (hilft gegen Schwindel)
+  calmLights: false,      // schnelles Flackern abmildern
   masterVol: 0.9,
   musicVol: 0.7,
   sfxVol: 0.9,

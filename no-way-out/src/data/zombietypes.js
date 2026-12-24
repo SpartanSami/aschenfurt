@@ -44,6 +44,14 @@ export const ZOMBIE_TYPES = {
   },
   // Kriecher: ohne Beine, zieht sich mit den Armen über den Boden. Sehr langsam, aber flach und in dunklen
   // Ecken leicht zu übersehen – greift nach den Knöcheln. Hält weniger aus.
+  // Proband 004 aus Sektion C (Bossgegner, eigene Klasse in ai/boss.js)
+  koloss: {
+    name: 'Koloss', outfit: 'koloss', skin: 'koloss', hairStyle: 'none', boss: true, bulk: true, growths: true, scale: 1.36, voice: 'koloss',
+    walk: 0.6, chase: 1.25, turn: 1.4, turnChase: 2.2,
+    sight: 40, fov: 360, hearing: 2, detect: 5,
+    reach: 1.75, windup: 0.95, grab: 0, damage: 34,
+    wake: 99, getup: 2.6, alertDelay: 0.5, search: 99, callRadius: 0, bash: 6,
+  },
   crawler: {
     name: 'Kriecher', outfit: 'gown', crawl: true, legless: true, hpMul: 0.75,
     walk: 0.28, chase: 0.8, turn: 1.4, turnChase: 3.2,

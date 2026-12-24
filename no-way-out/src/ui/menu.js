@@ -5,6 +5,7 @@ import { Input } from '../core/input.js';
 import { CHAPTERS, CHAPTER_ORDER, CHAPTER_SEQ } from '../data/chapters/index.js';
 import { ENDINGS } from '../data/story/endings.js';
 import { rankOf, fmtTime } from '../systems/stats.js';
+import { ACHIEVEMENTS } from '../systems/achievements.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
@@ -64,6 +65,7 @@ export class Menu {
         <button data-a="settings">Einstellungen</button>
         <button data-a="difficulty">Schwierigkeitsgrad <small>${(DIFFICULTY[g.settings.difficulty] || DIFFICULTY.normal).name}</small></button>
         <button data-a="endings">Enden <small>${meta.endings.length}/3</small></button>
+        <button data-a="ach">Erfolge <small>${g.ach ? g.ach.count() : 0}/${ACHIEVEMENTS.length}</small></button>
         <button data-a="credits">Mitwirkende</button>
         <button data-a="quit">Spiel verlassen</button>
       </nav>
@@ -78,6 +80,7 @@ export class Menu {
       if (a === 'settings') this.showSettings(() => this.showMain());
       if (a === 'difficulty') this.showDifficultySetting(() => this.showMain());
       if (a === 'endings') this.showEndings();
+      if (a === 'ach') this.showAchievements();
       if (a === 'credits') this.showCredits();
       if (a === 'quit') this.showQuit();
     });
@@ -141,7 +144,8 @@ export class Menu {
     const meta = g.save.meta();
     const el = h(`<div class="panel chapters"><h2>Kapitel laden</h2><div class="list">${CHAPTER_SEQ.map((id) => {
       const ch = CHAPTERS[id]; const ok = meta.unlocked.includes(id) || g.debug;
-      const num = CHAPTER_ORDER.indexOf(id) >= 0 ? String(CHAPTER_ORDER.indexOf(id) + 1) : String(CHAPTER_ORDER.indexOf(id.replace(/b$/, '')) + 1) + '·2';
+      const part = /\d([b-z])$/.exec(id);   // ch2b = Kapitel 2, Teil 2 · ch2c = Teil 3
+      const num = String(CHAPTER_ORDER.indexOf(part ? id.slice(0, -1) : id) + 1) + (part ? '·' + (part[1].charCodeAt(0) - 96) : '');
       const name = ch.part ? `${ch.name} – ${ch.partName}` : ch.name;
       return `<button class="chap" data-c="${id}" ${ok ? '' : 'disabled'}><span>${num}</span><b>${ok ? name : '— gesperrt —'}</b><small>${ok ? ch.tagline || '' : 'Erreiche diesen Abschnitt im Spiel'}</small></button>`;
     }).join('')}</div><div class="row"><button data-a="back">Zurück</button></div></div>`);
@@ -162,12 +166,19 @@ export class Menu {
     this._set(el);
   }
 
+  showAchievements() {
+    const e = this.game.ach.earned;
+    const el = h(`<div class="panel ach"><h2>Erfolge <small>${this.game.ach.count()}/${ACHIEVEMENTS.length}</small></h2><div class="ach-grid">${ACHIEVEMENTS.map((a) => `<div class="a ${e[a.id] ? 'got' : ''}"><i>★</i><div><b>${a.name}</b><small>${a.desc}</small></div></div>`).join('')}</div><div class="row"><button data-a="back">Zurück</button></div></div>`);
+    el.addEventListener('click', (ev) => { if (ev.target.closest('button')?.dataset.a === 'back') this.showMain(); });
+    this._set(el);
+  }
+
   showCredits() {
     const el = h(`<div class="panel credits"><h2>Mitwirkende</h2>
       <p><b>NO WAY OUT</b> – ein First-Person-Survival-Horror-Spiel.</p>
       <p>Konzept: Sami Kuru<br>Umsetzung, Programmierung, Leveldesign, Story, prozedurale Grafik &amp; Audio: entwickelt mit Claude (Anthropic)</p>
-      <p>Engine: three.js (MIT-Lizenz) · Alle Texturen, Modelle, Geräusche und Musik werden zur Laufzeit prozedural erzeugt.</p>
-      <p>Sprachaufnahmen (sofern vorhanden): synthetisiert mit ElevenLabs.</p>
+      <p>Engine: three.js (MIT-Lizenz) · Texturen und Modelle werden zur Laufzeit prozedural erzeugt.</p>
+      <p>Stimmen, Geräusche und Musik: erzeugt mit ElevenLabs (elevenlabs.io).</p>
       <p class="small">Alle Personen, Firmen und Orte sind frei erfunden.</p>
       <div class="row"><button data-a="back">Zurück</button></div></div>`);
     el.addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.a === 'back') (this.game.mode === 'menu' ? this.showMain() : null); });
@@ -190,7 +201,7 @@ export class Menu {
     const pct = (v) => Math.round(v * 100) + ' %';
     let body = '';
     if (tab === 'ctrl') {
-      body = slider('sensitivity', 'Mausempfindlichkeit', 0.2, 3, 0.05, (v) => Number(v).toFixed(2)) + check('invertY', 'Y-Achse invertieren') + check('crouchToggle', 'Ducken umschalten (statt halten)') + slider('headBob', 'Kopfbewegung', 0, 1.5, 0.05, pct) +
+      body = slider('sensitivity', 'Mausempfindlichkeit', 0.2, 3, 0.05, (v) => Number(v).toFixed(2)) + check('invertY', 'Y-Achse invertieren') + check('crouchToggle', 'Ducken umschalten (statt halten)') +
         `<h4>Tastenbelegung <button class="mini" data-a="resetkeys">Standard</button></h4><div class="binds">${Object.keys(ACTION_NAMES).map((a) => `<div class="bind"><span>${ACTION_NAMES[a]}</span><button data-bind="${a}">${(s.bindings[a] || []).map((c) => Input.keyLabel(c)).join(' / ')}</button></div>`).join('')}</div>`;
     } else if (tab === 'gfx') {
       body = select('quality', 'Grafikqualität', [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']]) + slider('renderScale', 'Auflösung (Renderskalierung)', 0.5, 1, 0.05, pct) + check('autoRes', 'Auflösung automatisch anpassen (flüssiger)') + slider('fov', 'Sichtfeld', 60, 95, 1, (v) => v + '°') +
@@ -198,10 +209,11 @@ export class Menu {
     } else if (tab === 'audio') {
       body = slider('masterVol', 'Gesamtlautstärke', 0, 1, 0.01, pct) + slider('musicVol', 'Musik', 0, 1, 0.01, pct) + slider('sfxVol', 'Soundeffekte', 0, 1, 0.01, pct) + slider('voiceVol', 'Stimmen', 0, 1, 0.01, pct);
     } else {
-      body = check('subtitles', 'Untertitel') + select('subtitleSize', 'Untertitelgröße', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß']]);
+      body = '<p class="small">Gegen Schwindel: Kopfbewegung und Erschütterungen senken, dazu den festen Punkt in der Bildmitte einschalten.</p>' + slider('headBob', 'Kopfbewegung beim Gehen', 0, 1.5, 0.05, pct) + slider('shake', 'Erschütterungen (Treffer, Schüsse)', 0, 1.5, 0.05, pct) + check('centerDot', 'Fester Punkt in der Bildmitte') + check('calmLights', 'Flackerlicht abmildern') +
+        check('subtitles', 'Untertitel') + select('subtitleSize', 'Untertitelgröße', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß']]);
     }
     const el = h(`<div class="panel settings"><h2>Einstellungen</h2>
-      <div class="tabs">${[['ctrl', 'Steuerung'], ['gfx', 'Grafik'], ['audio', 'Audio'], ['acc', 'Untertitel']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'sel' : ''}">${n}</button>`).join('')}</div>
+      <div class="tabs">${[['ctrl', 'Steuerung'], ['gfx', 'Grafik'], ['audio', 'Audio'], ['acc', 'Komfort']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'sel' : ''}">${n}</button>`).join('')}</div>
       <div class="body">${body}</div><div class="row"><button data-a="back">Zurück</button></div></div>`);
     el.addEventListener('input', (e) => {
       const k = e.target.dataset.k; if (!k) return;
@@ -268,7 +280,8 @@ export class Menu {
       <span>Werfen (Ablenkung)</span><b>mit Flasche in der Hand wird „Zielen“ zu „Werfen“</b>
       <span>Heilen</span><b>„✚ Heilen“ erscheint oben neben der Lebensanzeige</b>
       <span>Karte, Nachrichten, Notizen</span><b>Handy öffnen und antippen</b>
-      <span>Losreißen, wenn gepackt</span><b>◀ und ▶ abwechselnd</b>
+      <span>Losreißen, wenn gepackt</span><b>◀ und ▶ abwechselnd · mit Klinge: „Skalpell“</b>
+      <span>Lautlos ausschalten</span><b>mit Skalpell von hinten: „Erledigen“</b>
     </div>` + tail : `<div class="panel help"><h2>Steuerung</h2><div class="grid">
       <span>Bewegen</span><b>${L('forward')} ${L('left')} ${L('back')} ${L('right')}</b>
       <span>Rennen (begrenzte Ausdauer)</span><b>${L('sprint')}</b>
@@ -282,7 +295,8 @@ export class Menu {
       <span>Glock: zielen · schießen · nachladen</span><b>${L('aim')} · ${L('fire')} · ${L('reload')}</b>
       <span>Schnelle Wende (180°)</span><b>${L('turn')}</b>
       <span>Karte (Smartphone-App)</span><b>${L('phone')} → Karte</b>
-      <span>Losreißen, wenn gepackt</span><b>${L('left')} / ${L('right')} abwechselnd</b>
+      <span>Losreißen, wenn gepackt</span><b>${L('left')} / ${L('right')} abwechselnd · mit Skalpell: ${L('fire')}</b>
+      <span>Lautlos ausschalten (Skalpell, von hinten)</span><b>${L('interact')}</b>
     </div>` + tail);
     el.addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.a === 'back') this.showPause(); });
     this._set(el, 'overlay');
@@ -292,7 +306,7 @@ export class Menu {
   showDeath(kind) {
     const g = this.game;
     const line = DEATH_LINES[Math.floor(Math.random() * DEATH_LINES.length)];
-    const cause = kind === 'group' ? 'Von mehreren Infizierten überwältigt.' : kind === 'bite' ? 'Gebissen.' : kind === 'fall' ? 'Zu tief gestürzt.' : 'Tödlich verletzt.';
+    const cause = kind === 'group' ? 'Von mehreren Infizierten überwältigt.' : kind === 'bite' ? 'Gebissen.' : kind === 'fall' ? 'Zu tief gestürzt.' : kind === 'koloss' ? 'Vom Koloss zermalmt.' : kind === 'heli' ? 'Vom Dach gestürzt.' : 'Tödlich verletzt.';
     const el = h(`<div class="death"><h1>DU BIST TOT</h1><p>${cause}</p><p class="quote">„${line}“</p><nav><button data-a="retry" class="primary">Weiter vom Checkpoint</button><button data-a="menu">Hauptmenü</button></nav></div>`);
     el.addEventListener('click', (e) => {
       const a = e.target.closest('button')?.dataset.a;
@@ -328,10 +342,11 @@ export class Menu {
         const meta = g.save.meta();
         g.save.saveStats(g.stats);
         const st = g.stats, rk = rankOf(st, { fragments: g.state.fragments.size });
+        g.ach.finish(id, rk);
         const docs = (g.phone.data.docs || []).length;
         const statsHtml = `<div class="results"><div class="rank rank-${rk.letter}"><b>${rk.letter}</b><span>${rk.text}</span></div>
           <table><tr><td>Spielzeit</td><td>${fmtTime(st.time)}</td></tr><tr><td>Tode</td><td>${st.deaths}</td></tr>
-          <tr><td>Erledigte Zombies</td><td>${st.kills}</td></tr><tr><td>Schüsse · Treffer</td><td>${st.shots} · ${st.hits} (${Math.round(rk.acc * 100)} %)</td></tr>
+          <tr><td>Erledigte Zombies · lautlos</td><td>${st.kills} · ${st.stealth || 0}</td></tr><tr><td>Schüsse · Treffer</td><td>${st.shots} · ${st.hits} (${Math.round(rk.acc * 100)} %)</td></tr>
           <tr><td>Kopftreffer</td><td>${st.heads}</td></tr><tr><td>Heilmittel benutzt</td><td>${st.heals}</td></tr>
           <tr><td>Dokumente · Aufnahmen</td><td>${docs} · ${g.state.fragments.size}/5</td></tr></table>
           ${st.from && st.from !== 'ch1' ? '<p class="small">Über die Kapitelwahl gestartet – die Wertung zählt erst ab dort.</p>' : ''}</div>`;

@@ -1,7 +1,8 @@
 // Story-System: führt die datengetriebenen Kapitel-Skripte aus (Auslöser -> asynchrone Abläufe).
 // Wartezeiten laufen über die Spielzeit (pausierbar) und werden beim Laden eines Checkpoints verworfen.
 import * as THREE from 'three';
-import { Zombie, ZS } from '../ai/zombie.js';
+import { ZS } from '../ai/zombie.js';
+import { makeZombie } from '../ai/boss.js';
 import { bus } from '../core/events.js';
 
 const SPEAKERS = {
@@ -193,6 +194,10 @@ export class StoryCtx {
   endChapter(next) { return this.game.endChapter(next); }
   ending(id) { return this.game.playEnding(id); }
   choice(title, options) { return this.game.hud.choice(title, options); }
+  // Codeschloss: { title, code, note, safe } → true bei richtigem Code
+  async keypad(o) { const ok = await this.game.keypad.open(o); if (ok) this.game.ach.safe(o.safe || null); return ok; }
+  achieve(id) { return this.game.ach.unlock(id); }
+  boss(name, frac, segs) { this.game.hud.boss(name, frac, segs); }
   look(x, y, z, speed = 1) { this.game.player.forcedLook = { x, y, z, speed }; }
   unlook() { this.game.player.forcedLook = null; }
   lockPlayer(b) { this.game.player.mode = b ? 'locked' : 'normal'; }
@@ -203,7 +208,7 @@ export class StoryCtx {
   addNpc(id, x, z, o) { return this.game.addNpc(id, x, z, o); }
   zombie(id) { return this.game.zombies.find((z) => z.id === id && z.alive); }
   spawn(def) {
-    const z = new Zombie(this.game, { ...def, id: def.id || 'sz' + Math.floor(Math.random() * 1e6) });
+    const z = makeZombie(this.game, { ...def, id: def.id || 'sz' + Math.floor(Math.random() * 1e6) });
     this.game.zombies.push(z);
     return z;
   }

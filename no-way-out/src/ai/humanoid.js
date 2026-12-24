@@ -16,6 +16,9 @@ function texMat(kind, opts, extra = {}) {
 
 export const OUTFITS = {
   gown: { top: ['cloth', { color: '#8fb0c4', pattern: true, dirt: 10, blood: 3 }], bottom: 'skin', skirt: true },
+  // Proband 004: nackter Oberkörper, zerrissene Klinikhose
+  koloss: { top: 'skin', bottom: ['cloth', { color: '#59666a', dirt: 16, blood: 6 }] },
+  patient: { top: ['cloth', { color: '#6f7d80', pattern: true, dirt: 14, blood: 7 }], bottom: 'skin', skirt: true },
   gown_clean: { top: ['cloth', { color: '#9fc0d4', pattern: true, dirt: 2 }], bottom: 'skin', skirt: true },
   scrubs: { top: ['cloth', { color: '#3f7a72', dirt: 8, blood: 3 }], bottom: ['cloth', { color: '#3f7a72', dirt: 8, blood: 1 }] },
   labcoat: { top: ['cloth', { color: '#e6e8e6', dirt: 10, blood: 4 }], bottom: ['cloth', { color: '#3a3f4a', dirt: 4 }], coat: true },
@@ -38,6 +41,7 @@ const SKIN = {
   zombie: ['skin', { color: '#7d7b68', wounds: 6 }],
   zombie2: ['skin', { color: '#6c7262', wounds: 8 }],
   zombie3: ['skin', { color: '#857468', wounds: 5 }],
+  koloss: ['skin', { color: '#8d8078', wounds: 16 }],
   human: ['skin', { color: '#c49a7c', wounds: 0 }],
   human2: ['skin', { color: '#b88a6a', wounds: 0 }],
   plastic: ['metal', { color: '#d9d5cd', rough: 0.35, scratches: 3 }],
@@ -118,6 +122,25 @@ export class Humanoid {
       const f = M(k, A.shoeGeo(), legC ? sole : skin); f.position.set(0, -0.425, -0.05);
     }
 
+    if (o.bulk) {
+      // Massige Statur: breite Schultern, dicke Gliedmaßen, der rechte Arm grotesk vergrößert; dazu Halsfessel,
+      // Handschellen und abgerissene Infusionsschläuche aus der Kryokammer
+      const S = (g, x, y, z) => { for (const c of g.children) if (c.isMesh) c.scale.set(c.scale.x * x, c.scale.y * y, c.scale.z * z); };
+      S(this.spine, 1.62, 1.05, 1.78); S(this.hips, 1.5, 1.2, 1.55); S(this.neck, 1.9, 0.9, 1.8);
+      S(this.shL, 1.75, 1.02, 1.75); S(this.elL, 1.85, 1.04, 1.85); S(this.shR, 2.35, 1.06, 2.35); S(this.elR, 2.6, 1.1, 2.6);
+      for (const h of [this.hipL, this.hipR]) S(h, 1.5, 1, 1.5); for (const k of [this.knL, this.knR]) S(k, 1.55, 1, 1.5);
+      this.shL.position.set(-0.285, 0.45, 0); this.shR.position.set(0.3, 0.46, 0); this.hipL.position.x = -0.125; this.hipR.position.x = 0.125;
+      this.neck.position.set(0, 0.5, -0.05);
+      const steel = mat('koloss_steel', () => new THREE.MeshStandardMaterial({ color: 0x6d7275, roughness: 0.45, metalness: 0.8 }));
+      const tube = mat('koloss_tube', () => new THREE.MeshStandardMaterial({ color: 0x9fc4cf, roughness: 0.25, transparent: true, opacity: 0.75 }));
+      const col = M(this.neck, new THREE.TorusGeometry(0.125, 0.02, 8, 22), steel); col.rotation.x = Math.PI / 2 - 0.15; col.position.set(0, 0.0, 0.0);
+      for (const [e, r] of [[this.elL, 0.07], [this.elR, 0.1]]) { const c = M(e, new THREE.CylinderGeometry(r, r, 0.07, 16, 1, true), steel); c.position.y = -0.235; c.material.side = THREE.DoubleSide; }
+      for (const [x, l] of [[-0.09, 0.5], [0.02, 0.34], [0.12, 0.6]]) {
+        const cv = new THREE.CatmullRomCurve3([new THREE.Vector3(x, 0.42, 0.18), new THREE.Vector3(x * 1.4, 0.34, 0.3), new THREE.Vector3(x * 1.6, 0.42 - l * 0.6, 0.31), new THREE.Vector3(x * 1.9, 0.42 - l, 0.25)]);
+        M(this.spine, new THREE.TubeGeometry(cv, 12, 0.011, 6), tube);
+      }
+      this.bulk = true;
+    }
     if (o.legless) { this.hipL.visible = false; this.hipR.visible = false; }
     this.human = !!outfit.human;
     this.flinch = 0; this.flinchHead = false; this.deathStyle = 0;
@@ -148,7 +171,7 @@ export class Humanoid {
     const T = {};
     const set = (k, x = 0, y = 0, z = 0) => { T[k] = [x, y, z]; };
     // Grundhaltung
-    const lean = this.human ? (sp > 2.5 ? 0.25 : 0.05) + this.crouch * 0.5 : chase ? 0.3 : 0.18;
+    const lean = this.human ? (sp > 2.5 ? 0.25 : 0.05) + this.crouch * 0.5 : (chase ? 0.3 : 0.18) + (this.bulk ? 0.14 : 0);
     const limpL = this.limp < 0 ? 1 - Math.abs(this.limp) : 1, limpR = this.limp > 0 ? 1 - Math.abs(this.limp) : 1;
     const legA = (chase ? 0.5 : this.human ? (sp > 2.5 ? 0.8 : 0.45) : 0.38) * walkAmt;
     set('hipL', Math.sin(ph) * legA * limpL - this.crouch * 0.9, 0, 0);
@@ -162,6 +185,10 @@ export class Humanoid {
       const aa = 0.35 * walkAmt * (sp > 2.5 ? 1.6 : 1);
       set('shL', -Math.sin(ph) * aa, 0, -0.08); set('shR', Math.sin(ph) * aa, 0, 0.08);
       set('elL', -0.25 - (sp > 2.5 ? 0.9 : 0), 0, 0); set('elR', -0.25 - (sp > 2.5 ? 0.9 : 0), 0, 0);
+    } else if (this.bulk) {
+      // schwere, pendelnde Arme statt ausgestreckter Hände
+      const sw = Math.sin(ph) * 0.42 * Math.max(0.15, walkAmt);
+      set('shL', -0.35 - sw, 0, -0.34); set('shR', -0.3 + sw, 0, 0.42); set('elL', -0.55, 0, 0); set('elR', -0.45, 0, 0);
     } else if (chase) {
       const fl = Math.sin(this.time * 3.5) * 0.12;
       set('shL', -1.35 + fl, 0.15, -0.15); set('shR', -1.25 - fl, -0.15, 0.15);

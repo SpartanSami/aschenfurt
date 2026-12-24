@@ -138,6 +138,7 @@ export class Weapon {
       if (bh.t < 2.6) this._mark(bh, hit.point, tmpD, 'blood_splat', 0.45 + Math.random() * 0.45);
       const killed = z.takeHit(dmg, hit.head);
       if (killed) this.stats('kills');
+      g.ach.kill({});
     } else if (wall < RANGE) {
       tmpA.copy(tmpO).addScaledVector(tmpD, wall - 0.03);
       g.fx.puff(tmpA.x, tmpA.y, tmpA.z, { n: 18, w: 0.15, d: 0.15, size: 0.08, life: 0.7, color: 0xb8b0a0 });

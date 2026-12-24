@@ -22,13 +22,16 @@ import { Player } from './player/player.js';
 import { Weapon } from './player/weapon.js';
 import { Hands } from './player/hands.js';
 import { NoiseSystem } from './ai/noise.js';
-import { Zombie, ZS } from './ai/zombie.js';
+import { ZS } from './ai/zombie.js';
+import { makeZombie } from './ai/boss.js';
 import { NPC } from './ai/npc.js';
 import { Humanoid } from './ai/humanoid.js';
 import { Level } from './world/level.js';
 import { LevelDef } from './world/leveldef.js';
 import { HUD } from './ui/hud.js';
 import { DocViewer } from './ui/docs.js';
+import { Keypad } from './ui/keypad.js';
+import { Achievements } from './systems/achievements.js';
 import { Menu } from './ui/menu.js';
 import { CHAPTERS, CHAPTER_ORDER, CHAPTER_SEQ } from './data/chapters/index.js';
 import { RNG } from './core/rng.js';
@@ -87,6 +90,8 @@ export class Game {
     this.ui = root.querySelector('#ui');
     this.hud = new HUD(this, this.ui);
     this.docs = new DocViewer(this, this.ui);
+    this.keypad = new Keypad(this, this.ui);
+    this.ach = new Achievements(this);
     this.menu = new Menu(this, this.ui);
     // Touch-Steuerung auf Tablets (oder zum Testen mit ?touch in der Adresse)
     let forceTouch = false; try { forceTouch = /[?&]touch\b/.test(location.search); } catch (e) { /* */ }
@@ -131,8 +136,13 @@ export class Game {
   applySettings() {
     saveSettings(this.settings);
     this.camera.fov = this.settings.fov; this.camera.updateProjectionMatrix();
+    this.applyComfort();
     this.audio.applyVolumes();
     this.renderer.resize();
+  }
+  applyComfort() {
+    document.body.classList.toggle('center-dot', !!this.settings.centerDot);
+    if (this.level) this.level.lights.calm = !!this.settings.calmLights;
   }
   setQuality(name) {
     this.settings.quality = name;
@@ -243,10 +253,12 @@ export class Game {
     for (const zd of def.zombies) {
       if (this.state.removed.has(zd.id)) continue;
       if (zd.spawnIf && !zd.spawnIf(this.state.flags)) continue;
-      this.zombies.push(new Zombie(this, zd));
+      this.zombies.push(makeZombie(this, zd));
     }
     // Begleiter aus dem Speicherstand
     if (snap && snap.npcs) for (const n of snap.npcs) this.addNpc(n.id, n.x, n.z, { mode: n.mode });
+    this.applyComfort();
+    this.ach.startChapter(!snap && cp === 'start');
     // Story
     this.story.load(chapter);
     const cpd = def.checkpoints[cp] || def.checkpoints.start;
@@ -291,6 +303,7 @@ export class Game {
     this.zombies = []; this.npcs = [];
     if (this.level) this.level.dispose(this.scene);
     this.level = null;
+    this.bossFight = false; this.hud.boss(null); this.keypad.close(false);
     this.fx.clear();
     this.audio.stopAllLoops();
     this.qte = null;
@@ -354,6 +367,7 @@ export class Game {
   }
 
   async endChapter(next) {
+    this.ach.endChapter(this.chapter.id);
     this.fx.fadeTo(1, 1.2);
     this.audio.music.setForced(0);
     await this.story.wait(1.3);
@@ -482,10 +496,14 @@ export class Game {
   pickUp(it) {
     const info = it.info;
     const kind = info.kind;
-    if (kind === 'heal') {
+    if (kind === 'heal' || kind === 'blade') {
       if (!this.inventory.canAdd(it.type)) { if (!it._warned) { this.hud.toast('Mehr ' + info.name + ' kann Sami nicht tragen'); it._warned = true; } return; }
       this.inventory.add(it.type);
       this.hud.pickup(info.name); this.hud.showStatus();
+      if (kind === 'blade' && !this.state.flags.blade_hint) {
+        this.state.flags.blade_hint = true;
+        this.hud.toast(this.input.touchMode ? 'Von hinten anschleichen und <kbd>Erledigen</kbd> – oder zustechen, wenn dich einer packt. Jede Klinge hält einmal.' : `Von hinten anschleichen und <kbd>${this.input.label('interact')}</kbd> – oder mit <kbd>${this.input.label('fire')}</kbd> zustechen, wenn dich einer packt. Jede Klinge hält einmal.`, 8);
+      }
     } else if (kind === 'key') {
       this.inventory.add(it.type, it.keyId || it.id, it.name || info.name);
       this.hud.pickup(it.name || info.name);
@@ -500,6 +518,7 @@ export class Game {
       const f = it.fragment;
       if (f) { this.phone.addVoice(it.id, f.title, f.lines, { fragment: true, from: 'Diktiergerät' }); this.story.playLines(f.lines, { channel: 'memo' }); }
       this.hud.pickup('Aufnahme ' + this.state.fragments.size + '/5 gefunden');
+      if (this.state.fragments.size >= 5) this.ach.unlock('stimmen');
     } else if (kind === 'throw') {
       if (this.player.carry) { this.hud.toast('Die Hand ist schon belegt'); return; }
       this.player.carry = it.type; this.hands.setCarry(it.type);
@@ -585,7 +604,19 @@ export class Game {
     // Zombie zieht den Spieler heran
     const dx = z.pos.x - p.pos.x, dz = z.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > 0.75) { p.pos.x += dx / d * dt * 0.8; p.pos.z += dz / d * dt * 0.8; }
-    this.hud.qteShow(q.count / q.need, 1 - q.t / q.window);
+    const blade = this.inventory.count('scalpel');
+    this.hud.qteShow(q.count / q.need, 1 - q.t / q.window, blade);
+    // Mit dem Skalpell sofort befreien (verbraucht die Klinge, verletzt den Angreifer schwer)
+    if (blade && (inp.pressed('fire') || inp.pressed('reload')) && this.inventory.take('scalpel')) {
+      this._endQTE();
+      p.mode = 'normal'; p.invulnUntil = this.time + 1.8; this.hands.stab();
+      this.audio.play('stab', { vol: 0.9 });
+      this.fx.puff(head.x, head.y - 0.2, head.z, { n: 30, w: 0.2, d: 0.2, size: 0.1, life: 0.8, color: 0x6a0c0a });
+      const k = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z) || 1; z.pos.x += (z.pos.x - p.pos.x) / k * 0.5; z.pos.z += (z.pos.z - p.pos.z) / k * 0.5;
+      if (z.takeHit(3, false)) { this.stats.kills++; this.ach.kill({}); } else { z.staggerDur = 3.2; z.setState(ZS.STAGGER); }
+      this.hud.toast('Abgewehrt!'); this.ach.unlock('abwehr'); this.story.fire('escapedGrab');
+      return;
+    }
     // weitere Zombies
     const other = this.zombies.find((o) => o !== z && o.alive && o.state === ZS.CHASE && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 1.2);
     if (other) {
@@ -604,6 +635,7 @@ export class Game {
       this.hands.push();
       this.audio.play('hit', { vol: 0.7 });
       this.hud.toast('Losgerissen!');
+      if (p.healthState === 'severe') this.ach.unlock('haarscharf');
       this.story.fire('escapedGrab');
     } else if (q.t >= q.window) {
       this._endQTE();
@@ -709,7 +741,7 @@ export class Game {
     for (const f of a.fx) { f.mode = 'strobe'; f.on = true; }
     this.audio.loop('car_' + a.c.cx.toFixed(1), 'caralarm', { pos: new THREE.Vector3(a.c.cx, 1, a.c.cz), vol: 0.7, bus: 'sfx', ref: 3, rolloff: 0.8, fadeIn: 0.05 });
     this.story.fire('caralarm', a);
-    this.hud.toast('Autoalarm!');
+    this.hud.toast('Autoalarm!'); this.ach.unlock('alarm');
   }
 
   teleportPlayer(x, z, yaw) { this.player.spawn(x, z, yaw ?? this.player.yaw); }
@@ -741,6 +773,7 @@ export class Game {
       this.time += dt;
       this.stats.time += dt;
       if (this.docs.isOpen()) { this.docs.update(inp); }
+      else if (this.modal === 'keypad') this.keypad.update(dt, inp);
       else if (this.modal === 'choice') {
         // Welt pausiert; Auswahl per Tastatur/Gamepad
         const cs = this.hud.choiceState;

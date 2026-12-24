@@ -35,6 +35,9 @@ export class HUD {
     this.camEl = el('div', 'hud-cam', this.root);
     this.debugEl = el('div', 'hud-debug', this.root);
     this.ammoEl = el('div', 'hud-ammo', this.root);
+    this.bossEl = el('div', 'hud-boss', this.root);
+    // Erfolge liegen über allen Ebenen (auch im Abspann sichtbar)
+    this.achEl = el('div', 'hud-ach', root); this.achQ = [];
     this.ammoT = 0;
     // Auf Touch-Geräten lassen sich Anruf und Nachricht direkt antippen
     this.callEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (game.phone.incoming) game.input.touch.pending.add('interact'); });
@@ -79,6 +82,23 @@ export class HUD {
   showStatus() { this.statusT = 3.5; }
   showAmmo() { this.ammoT = 4; }
 
+  // Erfolgsmeldungen nacheinander zeigen
+  achievement(a) { this.achQ.push(a); if (!this._achBusy) this._nextAch(); }
+  _nextAch() {
+    const a = this.achQ.shift(); if (!a) { this._achBusy = false; return; }
+    this._achBusy = true;
+    this.achEl.innerHTML = `<i>★</i><div><small>ERFOLG</small><b>${a.name}</b><span>${a.desc}</span></div>`;
+    this.achEl.classList.add('show');
+    this.game.audio.play('ui_save', { vol: 0.5 });
+    setTimeout(() => { this.achEl.classList.remove('show'); setTimeout(() => this._nextAch(), 500); }, 4200);
+  }
+  // Bossanzeige: frac = verbleibende Kraft, segs = Zahl der Abschnitte
+  boss(name, frac = 1, segs = 3) {
+    if (!name) { this.bossEl.classList.remove('show'); return; }
+    this.bossEl.innerHTML = `<b>${name}</b><div class="bb">${Array.from({ length: segs }, (_, i) => `<i><u style="width:${Math.max(0, Math.min(1, frac * segs - i)) * 100}%"></u></i>`).join('')}</div>`;
+    this.bossEl.classList.add('show');
+  }
+
   titleCard(a, b, dur = 4.5) {
     this.titleEl.innerHTML = `<small>${a}</small><div>${b}</div>`;
     this.titleEl.classList.add('show');
@@ -116,10 +136,10 @@ export class HUD {
     });
   }
 
-  qteShow(progress, timeLeft) {
+  qteShow(progress, timeLeft, blade = 0) {
     if (progress == null) { this.qte.classList.remove('show'); return; }
     const L = this.game.input.label('left'), R = this.game.input.label('right');
-    this.qte.innerHTML = `<b>LOSREISSEN!</b><span>[${L}] [${R}] abwechselnd drücken</span><div class="bar"><div style="width:${Math.min(100, progress * 100)}%"></div></div><div class="time"><div style="width:${Math.max(0, timeLeft * 100)}%"></div></div>`;
+    this.qte.innerHTML = `<b>LOSREISSEN!</b><span>[${L}] [${R}] abwechselnd drücken${blade && !this.game.input.touchMode ? ` · [${this.game.input.label('fire')}] Skalpell` : ''}</span><div class="bar"><div style="width:${Math.min(100, progress * 100)}%"></div></div><div class="time"><div style="width:${Math.max(0, timeLeft * 100)}%"></div></div>`;
     this.qte.classList.add('show');
   }
 
@@ -170,7 +190,8 @@ export class HUD {
     this.vitT -= dt;
     this.vitals.classList.toggle('active', this.vitT > 0 || p.stamina < sm - 1 || hs !== 'healthy' || !!p.heal);
     const inv = g.inventory;
-    const meds = `✚ ${inv.count('bandage')} · ▣ ${inv.count('medkit')} · ◍ ${inv.count('pills')}`;
+    const bl = inv.count('scalpel');
+    const meds = `✚ ${inv.count('bandage')} · ▣ ${inv.count('medkit')} · ◍ ${inv.count('pills')}${bl ? ' · 🗡 ' + bl : ''}`;
     if (meds !== this._meds) { this._meds = meds; this.medsEl.textContent = meds; }
     // Atem im Versteck
     const showB = p.mode === 'hidden';

@@ -17,6 +17,7 @@ export const ITEM_INFO = {
   phone: { name: 'Smartphone', kind: 'story', verb: 'Nehmen' },
   drive: { name: 'Festplatte', kind: 'story' },
   photo: { name: 'Foto', kind: 'doc', verb: 'Ansehen' },
+  scalpel: { name: 'Skalpell', kind: 'blade', max: 3, verb: 'Nehmen' },
   glock: { name: 'Glock 17', kind: 'weapon', verb: 'Nehmen' },
   ammo: { name: 'Munition 9 mm', kind: 'ammo', verb: 'Nehmen' },
 };
@@ -25,7 +26,7 @@ export const ITEM_INFO = {
 // sichtbar ist (wird nicht von Lampen beleuchtet). Munition gelb, Heilmittel grün, Schlüssel/wichtige Dinge blau,
 // Aufnahmen rot; Dokumente und Wurfgegenstände nur schwach.
 const GLINT = {
-  ammo: [0xffd35a, 1], weapon: [0xffd35a, 1], heal: [0x8dffb4, 1], key: [0x8fd0ff, 1], story: [0x8fd0ff, 1],
+  ammo: [0xffd35a, 1], blade: [0xd9ecff, 1], weapon: [0xffd35a, 1], heal: [0x8dffb4, 1], key: [0x8fd0ff, 1], story: [0x8fd0ff, 1],
   fragment: [0xff8f7f, 1], doc: [0xfff1cf, 0.45], throw: [0xd6ffe2, 0.35],
 };
 let glintTex = null;
@@ -137,6 +138,12 @@ export function makeItemMesh(type) {
       add(new THREE.CylinderGeometry(0.006, 0.006, 0.01, 8), colorMat(0x050505, 0.4), 0, 0.034, -0.094, Math.PI / 2, 0, 0);
       break;
     }
+    case 'scalpel':
+      add(new THREE.BoxGeometry(0.012, 0.006, 0.1), colorMat(0x9aa4aa, 0.35, 0.8), 0, 0.006, 0.03);
+      add(new THREE.BoxGeometry(0.014, 0.008, 0.045), colorMat(0x2f6f8f, 0.6), 0, 0.006, 0.055);
+      { const b = new THREE.ConeGeometry(0.009, 0.05, 4); b.scale(0.35, 1, 1); add(b, colorMat(0xdfe6ea, 0.15, 0.95), 0, 0.006, -0.043, -Math.PI / 2, 0, 0); }
+      add(new THREE.BoxGeometry(0.16, 0.002, 0.12), colorMat(0x5f8f84, 0.95), 0, 0.001, 0.01);
+      break;
     case 'ammo':
       // Patronenschachtel 9 × 19 mm
       add(new THREE.BoxGeometry(0.12, 0.04, 0.08), colorMat(0x2a4a7a, 0.7), 0, 0.02, 0);

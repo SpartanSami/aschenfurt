@@ -47,7 +47,7 @@ export class TouchControls {
     this.ctx.className = 'touch-ctx';
     this.ctx.innerHTML = `
       <div class="t-cam"><button class="t-btn" data-t="left">◀</button><button class="t-btn t-ok" data-t="interact">Schließen</button><button class="t-btn" data-t="right">▶</button></div>
-      <div class="t-qte"><button class="t-btn t-huge" data-t="left">◀</button><span>Losreißen!</span><button class="t-btn t-huge" data-t="right">▶</button></div>`;
+      <div class="t-qte"><button class="t-btn t-huge" data-t="left">◀</button><span>Losreißen!<button class="t-btn t-blade" data-t="fire">Skalpell</button></span><button class="t-btn t-huge" data-t="right">▶</button></div>`;
     ui.appendChild(this.ctx);
     this.knob = this.base.querySelector('.t-knob');
     this.stick = this.base.querySelector('.t-stick');
@@ -212,13 +212,13 @@ export class TouchControls {
       if (g.qte) st = 'qte';
       else if (g.camView) st = 'cam';
       else if (g.phone.open) st = 'phone';
-      else if (g.modal === 'choice' || g.docs.isOpen()) st = 'none';
+      else if (g.modal === 'choice' || g.modal === 'keypad' || g.docs.isOpen()) st = 'none';
       else st = 'play';
     }
     if (st !== this.state) {
       this.state = st;
       this.base.classList.toggle('show', st === 'play');
-      this.ctx.className = 'touch-ctx' + (st === 'cam' || st === 'qte' ? ' show ' + st : '');
+      this.ctx.className = 'touch-ctx' + (st === 'cam' || st === 'qte' ? ' show ' + st : '') + (g.inventory.count('scalpel') ? ' blade' : '');
       // Beim Wechsel alle gehaltenen Eingaben lösen
       if (st !== 'play') {
         this.t.moveX = 0; this.t.moveY = 0; this.t.buttons.clear(); this.aimLatched = false; this.aimBtn.classList.remove('on');
@@ -237,6 +237,7 @@ export class TouchControls {
     let act = 'interact', label = 'Benutzen';
     if (aiming) { act = 'fire'; label = 'Schießen'; }
     else if (p.mode === 'hidden') label = 'Raus';
+    else if (p.target && p.target.kind === 'stealth') label = 'Erledigen';
     else if (!p.target && this._canVault) { act = 'vault'; label = 'Klettern'; }
     this.bigAct = act;
     this._label(this.bigBtn, label);

@@ -116,6 +116,12 @@ export class Hands {
     this.right.add(this.healMesh);
   }
   cancel() { this.anim = null; if (this.healMesh) { this.right.remove(this.healMesh); this.healMesh = null; } }
+  // Skalpell: ausholen und zustechen
+  stab() {
+    this.cancel(); this.anim = 'stab'; this.animT = 0;
+    this.healMesh = makeItemMesh('scalpel'); this.healMesh.children[this.healMesh.children.length - 1].visible = false;   // ohne Tuch
+    this.healMesh.scale.setScalar(1.5); this.healMesh.position.set(0, 0.03, -0.09); this.right.add(this.healMesh);
+  }
   throw() { this.anim = 'throw'; this.animT = 0; }
   push() { this.anim = 'push'; this.animT = 0; }
   shoot() { this.shotT = 0.06; }
@@ -161,6 +167,7 @@ export class Hands {
       if (a === 'reach') { const k = Math.sin(clamp(t / 0.4, 0, 1) * Math.PI); rt.set(0.14, -0.26 + k * 0.05, -0.36 - k * 0.22); rrx = -0.1; show = true; if (t > 0.4) this.anim = null; }
       else if (a === 'vault') { const k = Math.sin(clamp(t / 0.6, 0, 1) * Math.PI); rt.set(0.16, -0.32 - k * 0.1, -0.42); rrx = 0.4 * k; show = true; this.left.position.set(-0.16, -0.32 - k * 0.1, -0.42); this.left.visible = true; if (t > 0.6) this.anim = null; }
       else if (a === 'heal') { rt.set(0.08 + Math.sin(t * 7) * 0.04, -0.33 + Math.cos(t * 7) * 0.02, -0.3); rrx = -0.5; show = true; if (!p.heal) this.cancel(); }
+      else if (a === 'stab') { const w0 = clamp(t / 0.38, 0, 1), k = clamp((t - 0.38) / 0.14, 0, 1), back = clamp((t - 0.62) / 0.35, 0, 1); rt.set(0.2 - 0.13 * k, -0.2 + 0.05 * w0 - 0.04 * k - 0.35 * back, -0.3 - 0.22 * k + 0.12 * w0 * (1 - k)); rrx = 0.55 * w0 * (1 - k) - 0.15 * k; show = true; if (t > 0.98) this.cancel(); }
       else if (a === 'throw') { const k = clamp(t / 0.35, 0, 1); rt.set(0.22 - k * 0.1, -0.2 - k * 0.3, -0.35 - k * 0.2); rrx = -0.6 + k; show = true; if (t > 0.35) this.anim = null; }
       else if (a === 'push') { const k = Math.sin(clamp(t / 0.35, 0, 1) * Math.PI); rt.set(0.12, -0.24, -0.3 - k * 0.3); rrx = 0.3; show = true; this.left.position.set(-0.12, -0.24, -0.3 - k * 0.3); this.left.visible = true; if (t > 0.35) this.anim = null; }
     } else if (this.healMesh) { this.right.remove(this.healMesh); this.healMesh = null; }

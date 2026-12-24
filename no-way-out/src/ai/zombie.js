@@ -26,7 +26,7 @@ export class Zombie {
     const type = ZOMBIE_TYPES[def.type || 'shambler'] || ZOMBIE_TYPES.shambler;
     this.type = type;
     this.rng = new RNG((def.x * 131 + def.z * 71) | 0);
-    this.model = new Humanoid({ outfit: def.outfit || type.outfit || 'gown', skin: def.skin || this.rng.pick(['zombie', 'zombie2', 'zombie3']), pose: type.crawl ? 'crawl' : (def.pose || 'stand'), legless: def.legless ?? type.legless, seed: (def.x * 7 + def.z * 13) | 0, bulk: type.bulk, growths: type.growths, hair: def.hair ?? this.rng.pick([0x1a1410, 0x3a2a1a, 0x5a5048, 0x111111]), hairStyle: def.hairStyle || this.rng.pick(['short', 'short', 'long', 'none']), scale: def.scale || (0.94 + this.rng.next() * 0.12), tornSleeve: this.rng.chance(0.3), limp: def.limp });
+    this.model = new Humanoid({ outfit: def.outfit || type.outfit || 'gown', skin: def.skin || type.skin || this.rng.pick(['zombie', 'zombie2', 'zombie3']), pose: type.crawl ? 'crawl' : (def.pose || 'stand'), legless: def.legless ?? type.legless, seed: (def.x * 7 + def.z * 13) | 0, bulk: type.bulk, growths: type.growths, hair: def.hair ?? this.rng.pick([0x1a1410, 0x3a2a1a, 0x5a5048, 0x111111]), hairStyle: def.hairStyle || type.hairStyle || this.rng.pick(['short', 'short', 'long', 'none']), scale: def.scale || type.scale || (0.94 + this.rng.next() * 0.12), tornSleeve: this.rng.chance(0.3), limp: def.limp });
     this.root = this.model.root;
     this.pos = new THREE.Vector3(def.x, game.level.grid.heightAt(def.x, def.z), def.z);
     this.home = { x: def.x, z: def.z, yaw: def.yaw ?? 0 };
@@ -151,6 +151,7 @@ export class Zombie {
       this.setState(ZS.ALERT); return;
     }
     this.noiseTarget = { x: evt.x, z: evt.z };
+    if (evt.kind === 'throw') this.game.ach.unlock('flasche');
     if (this.state !== ZS.INVESTIGATE || loud > (this.investLoud || 0)) {
       this.investLoud = loud;
       this.setState(ZS.INVESTIGATE); this.investigateT = 0;
@@ -554,6 +555,8 @@ export class Zombie {
     else if (c.type === 'bash') { this.speed = 0; this.model.mode = 'bash'; this.bashT = (this.bashT || 0) - dt; if (this.bashT <= 0) { this.bashT = 0.9; const door = c.door; if (door) { door.bash(0, this.pos); } } }
   }
   command(cmd) { this.setState(ZS.SCRIPT); this.cmd = cmd; }
+  // Festhalten (lautloser Angriff): kein Denken, keine Bewegung
+  hold() { this.cmd = null; this.setState(ZS.SCRIPT); this.speed = 0; }
   release(state = ZS.IDLE) { this.cmd = null; this.state = null; this.setState(state); }
 
   // ---------------- Treffer und Tod ----------------

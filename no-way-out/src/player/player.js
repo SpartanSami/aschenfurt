@@ -6,6 +6,8 @@ import { clamp, damp, lerp, angleDiff } from '../core/rng.js';
 import { moveAgent, findVault, spotFree, resolve } from '../world/physics.js';
 import { ITEM_INFO } from '../world/items.js';
 import { bus } from '../core/events.js';
+// Zustände, in denen ein Infizierter Sami noch nicht bemerkt hat
+const CALM = new Set(['idle', 'patrol', 'dormant', 'investigate', 'return', 'search']);
 
 export const HEALTH_STATES = { healthy: 'Gesund', injured: 'Verletzt', severe: 'Schwer verletzt', dead: 'Tot' };
 
@@ -92,6 +94,8 @@ export class Player {
       this.yaw += (e(q.t) - e(prev)) * Math.PI * q.dir;
       if (q.t >= 1 || this.mode === 'dead' || this.mode === 'grabbed') this.quickTurn = null;
     }
+    // Lautloser Angriff von außen beendet (Treffer, Skript): Zombie wieder freigeben
+    if (this.td && this.mode !== 'takedown') { const a = this.td; this.td = null; this.forcedLook = null; this.game.hands.cancel(); if (!a.done && a.z.alive) { a.z.cmd = null; a.z.forceChase(); } }
     switch (this.mode) {
       case 'normal':
         if (this.game.phone.isOpen()) { this._move(dt, input, 0); if (input.pressed('flashlight')) this.toggleFlashlight(); this.target = null; }
@@ -103,6 +107,7 @@ export class Player {
       case 'hideMove': this._hideMoveUpdate(dt); break;
       case 'grabbed': this._move(dt, input, 0); break;
       case 'locked': this._move(dt, input, 0); break;
+      case 'takedown': this._takedownUpdate(dt); break;
       case 'dead': break;
     }
     // Ausdauer
@@ -235,6 +240,7 @@ export class Player {
     if (!room) return 'hard';
     const f = room.floor || '';
     if (f.includes('metal')) return 'metal';
+    if (f.includes('wood')) return 'wood';
     if (f.includes('gravel')) return 'gravel';
     if (room.wet || this.wading) return 'wet';
     if (f.includes('asphalt') || f.includes('concrete') || f.includes('pavement') || f.includes('tunnel')) return 'concrete';
@@ -273,7 +279,7 @@ export class Player {
     let best = null, bestScore = -Infinity;
     // Auf Touch-Geräten ist genaues Anvisieren schwerer: etwas großzügigerer Blickwinkel
     const minDot = game.input.touchMode ? 0.6 : 0.72;
-    const consider = (obj, pos, radius) => {
+    const consider = (obj, pos, radius, bonus = 0) => {
       const to = new THREE.Vector3().subVectors(pos, eye);
       const d = to.length();
       // Reichweite: entweder nah an den Augen oder – für Dinge am Boden – waagerecht nah genug
@@ -284,7 +290,7 @@ export class Player {
       if (dot < (d < 0.8 ? 0.3 : minDot)) return;
       // Möbel versperren den Griff nicht (z. B. ein Gerät auf einem hohen Schrank schräg von der Seite)
       if (!level.grid.losReach(eye.x, eye.z, pos.x, pos.z, obj.ignoreCells)) return;
-      const score = dot * 2 - d * 0.6;
+      const score = dot * 2 - d * 0.6 + bonus;
       if (score > bestScore) { bestScore = score; best = obj; }
     };
     for (const ia of level.interacts) { if (!ia.enabled || ia.enabled()) consider(ia, ia.pos, ia.radius); }
@@ -302,7 +308,59 @@ export class Player {
       const p = new THREE.Vector3(h.x, this.pos.y + 0.8, h.z);
       consider({ kind: 'hide', hide: h, hold: 0, prompt: () => h.prompt }, p, 1.0);
     }
+    const st = this._stealthTarget();
+    if (st) {
+      const low = st.model.pose !== 'stand' && st.model.poseBlend > 0.5, hp = low ? st.model.headWorld() : null;
+      consider({ kind: 'stealth', zombie: st, hold: 0, prompt: () => 'Lautlos ausschalten <small>Skalpell · ' + game.inventory.count('scalpel') + '</small>' }, low ? new THREE.Vector3((hp.x + st.pos.x) / 2, st.pos.y + 0.45, (hp.z + st.pos.z) / 2) : new THREE.Vector3(st.pos.x, st.pos.y + 1.4, st.pos.z), 1.0, 0.8);
+    }
     return best;
+  }
+
+  // ---------------- Lautloser Angriff ----------------
+  // Ahnungsloser Infizierter in Reichweite: Sami steht hinter ihm – oder er liegt bzw. sitzt reglos da
+  _stealthTarget() {
+    const g = this.game;
+    if (this.carry || !g.inventory.count('scalpel')) return null;
+    let best = null, bd = 1.5;
+    for (const z of g.zombies) {
+      if (!z.alive || z.dead || z.def.protect || z.type.boss || !CALM.has(z.state)) continue;
+      const dx = this.pos.x - z.pos.x, dz = this.pos.z - z.pos.z, d = Math.hypot(dx, dz);
+      if (d > bd || Math.abs(this.pos.y - z.pos.y) > 0.8) continue;
+      if (z.state !== 'dormant' && (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / Math.max(0.01, d) > -0.15) continue;
+      best = z; bd = d;
+    }
+    return best;
+  }
+  startTakedown(z) {
+    const g = this.game;
+    if (!g.inventory.take('scalpel')) return;
+    this.mode = 'takedown'; this.target = null; this.sprinting = false; this.vel.set(0, 0, 0);
+    z.hold();
+    const dx = this.pos.x - z.pos.x, dz = this.pos.z - z.pos.z, d = Math.hypot(dx, dz) || 1, low = z.model.pose !== 'stand' && z.model.poseBlend > 0.5;
+    this.td = { z, t: 0, low, done: false, from: this.pos.clone(), to: new THREE.Vector3(z.pos.x + dx / d * 0.62, this.pos.y, z.pos.z + dz / d * 0.62) };
+    g.hands.stab(); g.audio.play('cloth', { vol: 0.5, rate: 1.3 });
+  }
+  _takedownUpdate(dt) {
+    const a = this.td, g = this.game;
+    if (!a) { this.mode = 'normal'; return; }
+    a.t += dt;
+    const k = clamp(a.t / 0.36, 0, 1), e = k * k * (3 - 2 * k), z = a.z;
+    if (!a.low) { this.pos.x = lerp(a.from.x, a.to.x, e); this.pos.z = lerp(a.from.z, a.to.z, e); resolve(g.level, this.pos, this.radius, this.height, {}); }
+    const h = z.model.headWorld();
+    this.forcedLook = { x: h.x, y: h.y, z: h.z, speed: 3 };
+    if (!a.done && a.t > 0.44) {
+      a.done = true;
+      g.audio.play('stab', { vol: 0.8 });
+      g.fx.puff(h.x, h.y - 0.1, h.z, { n: 26, w: 0.15, d: 0.15, size: 0.09, life: 0.7, color: 0x6a0c0a });
+      this.trauma = Math.min(1, this.trauma + 0.25);
+      g.stats.kills++; g.stats.stealth = (g.stats.stealth || 0) + 1;
+      if (z.alive) z.die(true);
+      g.noise.emit(this.pos.x, this.pos.z, 2.2, 'hide');
+      g.ach.kill({ stealth: true });
+      const left = g.inventory.count('scalpel');
+      g.hud.toast('Klinge abgebrochen' + (left ? ' — noch ' + left : ''));
+    }
+    if (a.t > 0.95) { this.td = null; this.forcedLook = null; if (this.mode === 'takedown') this.mode = 'normal'; }
   }
   _doorPrompt(d) {
     if (d.broken) return null;
@@ -332,11 +390,15 @@ export class Player {
         return;
       }
       const fast = this.sprinting;
-      if (d.target > 0.5) d.close({ fast }); else d.open(this.pos, { fast });
+      if (d.target > 0.5) {
+        d.close({ fast });
+        if (game.zombies.some((z) => z.alive && z.state === 'chase' && Math.hypot(z.pos.x - this.pos.x, z.pos.z - this.pos.z) < 12)) game.ach.unlock('dampf');
+      } else d.open(this.pos, { fast });
       game.hands.reach();
       return;
     }
     if (t.kind === 'hide') { this.enterHide(t.hide); return; }
+    if (t.kind === 'stealth') { this.startTakedown(t.zombie); return; }
     if (t.interact) { game.hands.reach(); t.interact(game); }
   }
 
@@ -439,6 +501,7 @@ export class Player {
     const hold = input.down('vault');
     if (hold && this.breath > 0) {
       this.breathHeld = true;
+      if (!this.game.ach.has('atem') && this.game.zombies.some((z) => z.alive && z.state !== 'dormant' && Math.hypot(z.pos.x - this.pos.x, z.pos.z - this.pos.z) < 2.6)) { this._closeT = (this._closeT || 0) + dt; if (this._closeT > 1.5) this.game.ach.unlock('atem'); }
       this.breath -= dt;
       if (this.breath <= 0) { this.breath = 0; this.breathHeld = false; this.gasp(); }
     } else {
@@ -513,6 +576,7 @@ export class Player {
   // ---------------- Schaden ----------------
   damage(amount, kind = 'hit') {
     if (this.game.godMode) amount = 0;
+    if (this.mode === 'takedown') this.mode = 'normal';   // Angriff unterbrochen
     const a = amount * this.game.difficulty.damage;
     // Schwer verletzt: ein weiterer schwerer Treffer ist tödlich
     const before = this.healthState;
@@ -570,7 +634,7 @@ export class Player {
       eye = this.mode === 'hidden' ? target : lerp(this.hideAnim?.fromEye ?? this.eyeHeight, target, clamp((this.hideAnim?.t || 0) / (this.hideAnim?.dur || 1), 0, 1));
       if (this.hideAnim && !this.hideAnim.enter) eye = lerp(target, this.eyeHeight, clamp(this.hideAnim.t / this.hideAnim.dur, 0, 1));
     }
-    const shake = this.trauma * this.trauma * 0.6;
+    const shake = this.trauma * this.trauma * 0.6 * (s.shake ?? 1);
     this.shakeT += dt * 30;
     const sx = (Math.sin(this.shakeT * 1.1) + Math.sin(this.shakeT * 2.3)) * 0.02 * shake;
     const sy = (Math.sin(this.shakeT * 1.7) + Math.sin(this.shakeT * 3.1)) * 0.02 * shake;

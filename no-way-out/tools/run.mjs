@@ -1,0 +1,21 @@
+// Kleiner Testläufer: node tools/run.mjs <kapitel> '<async js>' [breite] [höhe] [bild.png] – lädt das Projekt, startet das Kapitel, führt JS aus
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const [ch, js, W = '480', H = '270', img] = process.argv.slice(2);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const srv = http.createServer((req, res) => { const p = path.join(root, decodeURIComponent(req.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(res); }).listen(0);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: +W, height: +H } });
+const errs = []; page.on('pageerror', (e) => errs.push('PAGE ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 250)); });
+await page.addInitScript((q) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q })), process.env.Q || 'low');
+await page.goto(`http://localhost:${srv.address().port}/index.html?debug`);
+await page.waitForTimeout(700);
+await page.evaluate((c) => { window.NWO.noAutoPause = true; window.NWO.renderer.noAdapt = true; window.NWO.startChapter(c); }, ch);
+await page.waitForFunction(() => window.NWO.mode === 'play', null, { timeout: 60000 });
+const r = await page.evaluate(`(async () => { ${js} })()`);
+if (img) await page.screenshot({ path: img, timeout: 60000 });
+console.log(JSON.stringify(r)); console.log('Fehler:', errs.length ? errs.slice(0, 6).join('\n') : 'keine');
+await browser.close(); srv.close();
