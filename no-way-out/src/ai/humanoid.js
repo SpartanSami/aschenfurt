@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { patchGrid } from '../render/materials.js';
 import { getTex } from '../render/textures.js';
 import { damp, clamp } from '../core/rng.js';
+import * as A from './anatomy.js';
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const matCache = new Map();
 function mat(key, make) { if (!matCache.has(key)) matCache.set(key, patchGrid(make())); return matCache.get(key); }
 function texMat(kind, opts, extra = {}) {
-  return mat(kind + JSON.stringify(opts), () => { const t = getTex(kind, opts, 256); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, ...extra }); });
+  return mat(kind + JSON.stringify(opts), () => { const t = getTex(kind, opts, 256); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, vertexColors: true, ...extra }); });
 }
 
 export const OUTFITS = {
@@ -34,9 +35,9 @@ export const OUTFITS = {
 };
 
 const SKIN = {
-  zombie: ['skin', { color: '#9a9484', wounds: 5 }],
-  zombie2: ['skin', { color: '#8c8a7e', wounds: 7 }],
-  zombie3: ['skin', { color: '#a8988a', wounds: 4 }],
+  zombie: ['skin', { color: '#7d7b68', wounds: 6 }],
+  zombie2: ['skin', { color: '#6c7262', wounds: 8 }],
+  zombie3: ['skin', { color: '#857468', wounds: 5 }],
   human: ['skin', { color: '#c49a7c', wounds: 0 }],
   human2: ['skin', { color: '#b88a6a', wounds: 0 }],
   plastic: ['metal', { color: '#d9d5cd', rough: 0.35, scratches: 3 }],
@@ -61,55 +62,61 @@ export class Humanoid {
     const zEye = mat('eyes_z', () => new THREE.MeshStandardMaterial({ color: 0xa8a48c, roughness: 0.12, metalness: 0.0, emissive: 0x3a3418, emissiveIntensity: 0.55 }));
     const teethM = mat('teeth', () => new THREE.MeshStandardMaterial({ color: 0x9a9078, roughness: 0.35 }));
     const hairM = mat('hair' + (o.hair || 0x1a1410), () => new THREE.MeshStandardMaterial({ color: o.hair || 0x1a1410, roughness: 0.8 }));
-    const s = o.scale || 1;
+    const s = o.scale || 1, zombie = !outfit.human, plastic = o.skin === 'plastic', gaunt = zombie ? 1 : 0, seed = (o.seed ?? Math.floor(Math.random() * 997)) % 5;
+    const sole = mat('shoe', () => new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: 0.55, vertexColors: true }));
+    const mouthM = mat('mouth', () => new THREE.MeshStandardMaterial({ color: 0x1a0505, roughness: 0.3 }));
+    const irisM = mat(zombie ? 'iris_z' : 'iris_h', () => new THREE.MeshStandardMaterial({ color: zombie ? 0x6d6f5e : 0x2a1a10, roughness: 0.2 }));
+    const whiteM = zombie ? zEye : mat('eye_h', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.15 }));
+    const hairD = mat('hairD' + (o.hair || 0x1a1410), () => new THREE.MeshStandardMaterial({ color: o.hair || 0x1a1410, roughness: 0.7, vertexColors: true, side: THREE.DoubleSide }));
     this.root = new THREE.Group();
     this.body = new THREE.Group(); this.root.add(this.body);
     this.body.scale.setScalar(s);
     const J = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+    const M = (parent, geo, m, shadow = true) => { const q = new THREE.Mesh(geo, m); q.castShadow = shadow; q.receiveShadow = true; parent.add(q); return q; };
     this.hips = J(this.body, 0, 0.95, 0);
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.2), bottom); pelvis.castShadow = true; this.hips.add(pelvis);
+    M(this.hips, A.pelvisGeo(seed), bottom);
     this.spine = J(this.hips, 0, 0.08, 0);
-    const torsoG = new THREE.CylinderGeometry(0.19, 0.15, 0.52, 10); torsoG.scale(1, 1, 0.62); torsoG.translate(0, 0.27, 0);
-    const torso = new THREE.Mesh(torsoG, top); torso.castShadow = true; torso.receiveShadow = true; this.spine.add(torso);
-    if (outfit.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.45, 10, 1, true), top); sk.scale.z = 0.7; sk.position.y = -0.12; sk.castShadow = true; this.hips.add(sk); sk.material.side = THREE.DoubleSide; }
-    if (outfit.coat) { const ct = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.26, 0.55, 10, 1, true), top); ct.scale.z = 0.68; ct.position.y = -0.15; ct.castShadow = true; this.hips.add(ct); }
-    this.neck = J(this.spine, 0, 0.56, 0);
-    const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), skin); neckM.position.y = 0.04; this.neck.add(neckM);
-    this.head = J(this.neck, 0, 0.1, 0);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), skin); skull.scale.set(0.9, 1.08, 1.0); skull.position.set(0, 0.1, 0); skull.castShadow = true; this.head.add(skull);
-    const isHuman = !!outfit.human && o.skin !== 'plastic';
-    for (const sx of [-0.038, 0.038]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), isHuman || o.skin === 'plastic' ? dark : zEye); e.position.set(sx, 0.12, -0.09); e.scale.set(1, 0.7, 0.5); this.head.add(e);
-      // eingefallene, dunkle Augenhöhlen bei Zombies
-      if (!outfit.human) { const so = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), dark); so.position.set(sx, 0.125, -0.078); so.scale.set(1.15, 0.85, 0.45); this.head.add(so); }
-    }
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.03), skin); nose.position.set(0, 0.09, -0.105); this.head.add(nose);
+    M(this.spine, A.torsoGeo(o.bulk ? 'bulk' : outfit.coat ? 'coat' : 'shirt', seed), top);
+    if (outfit.skirt) { const sk = M(this.hips, A.skirtGeo(0.52, 0.165, 0.235, seed), top); sk.position.y = 0.1; sk.material.side = THREE.DoubleSide; }
+    if (outfit.coat) { const ct = M(this.hips, A.skirtGeo(0.66, 0.178, 0.25, seed + 5), top); ct.position.y = 0.12; ct.material.side = THREE.DoubleSide; }
+    if (o.growths) M(this.spine, A.growthGeo(seed), skin);
+    this.neck = J(this.spine, 0, 0.49, -0.008);
+    M(this.neck, A.neckGeo(), skin);
+    this.head = J(this.neck, 0, 0.066, -0.014);
+    // Kopf-Mittelpunkt liegt 0,1 m über dem Halsgelenk; der Unterkiefer ist ein eigenes, passgenaues Stück
+    const hg = J(this.head, 0, 0.1, 0); this.head.scale.setScalar(1.13);
+    M(hg, A.headGeo(seed, gaunt), skin);
+    M(hg, A.eyeGeo(), plastic ? skin : whiteM, false); if (!plastic) M(hg, A.irisGeo(), irisM, false);
     this.jaw = J(this.head, 0, 0.05, -0.02);
-    const jawM = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.08), skin); jawM.position.set(0, -0.02, -0.05); this.jaw.add(jawM);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.02), dark); mouth.position.set(0, 0.04, -0.105); this.head.add(mouth);
-    if (!outfit.human) {
-      // Zähne oben und im Unterkiefer (sichtbar, wenn der Kiefer aufklappt)
-      const up = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.012), teethM); up.position.set(0, 0.038, -0.1); this.head.add(up);
-      const lo = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.012), teethM); lo.position.set(0, -0.006, -0.086); this.jaw.add(lo);
+    M(this.jaw, A.jawGeo(seed, gaunt), skin);
+    if (!plastic) {
+      M(hg, A.mouthGeo(), mouthM, false);
+      const tu = M(hg, A.teethGeo(true), teethM, false); tu.position.set(0, -0.036, -0.047);
+      const tl = M(this.jaw, A.teethGeo(false), teethM, false); tl.position.set(0, -0.0, -0.028);
     }
-    if (o.hairStyle !== 'none') {
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, o.hairStyle === 'long' ? Math.PI * 0.62 : Math.PI * 0.45), hairM);
-      hair.scale.set(0.95, 1.08, 1.04); hair.position.set(0, 0.11, 0.005); this.head.add(hair);
-      if (o.hairStyle === 'long') { const back = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.06), hairM); back.position.set(0, -0.02, 0.08); this.head.add(back); }
-    }
+    if (o.hairStyle !== 'none') M(hg, A.hairGeo(o.hairStyle === 'long' ? 'long' : seed === 3 && zombie ? 'thin' : 'short', seed), hairD);
     // Arme
-    const armMat = o.shortSleeves ? skin : top;
-    this.shL = J(this.spine, -0.21, 0.48, 0); this.shR = J(this.spine, 0.21, 0.48, 0);
-    this.shL.add(limb(0.052, 0.22, armMat)); this.shR.add(limb(0.052, 0.22, o.tornSleeve ? skin : armMat));
+    const armMat = o.shortSleeves ? skin : top, armCloth = armMat !== skin;
+    this.shL = J(this.spine, -0.176, 0.445, 0); this.shR = J(this.spine, 0.176, 0.445, 0);
+    M(this.shL, A.limbGeo('upperarm', 0.3, armCloth ? { cloth: 1, seed } : {}), armMat);
+    M(this.shR, A.limbGeo('upperarm', 0.3, armCloth && !o.tornSleeve ? { cloth: 1, seed: seed + 3 } : {}), o.tornSleeve ? skin : armMat);
     this.elL = J(this.shL, 0, -0.3, 0); this.elR = J(this.shR, 0, -0.3, 0);
-    this.elL.add(limb(0.045, 0.2, skin)); this.elR.add(limb(0.045, 0.2, skin));
-    for (const el of [this.elL, this.elR]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.035), skin); h.position.y = -0.32; h.castShadow = true; el.add(h); el.userData.hand = h; }
+    // lange Ärmel reichen bei Mantel, Uniform und Anzug bis zum Handgelenk
+    const longS = outfit.coat || /security|soldier|suit|hazmat|mine|ilyas/.test(o.outfit || '');
+    for (const [el, side] of [[this.elL, -1], [this.elR, 1]]) {
+      M(el, A.limbGeo('forearm', 0.27, {}), skin);
+      if (longS && !(side === 1 && o.tornSleeve)) M(el, A.limbGeo('forearm', 0.27, { cloth: 1, wide: 1.12, until: 0.86, bend: 0.1, seed: side + 2 }), top);
+      const h = M(el, A.handGeo(side, zombie), skin); h.position.y = -0.265; el.userData.hand = h;
+    }
     // Beine
-    this.hipL = J(this.hips, -0.1, -0.06, 0); this.hipR = J(this.hips, 0.1, -0.06, 0);
-    this.hipL.add(limb(0.072, 0.32, bottom)); this.hipR.add(limb(0.072, 0.32, bottom));
+    this.hipL = J(this.hips, -0.092, -0.05, 0); this.hipR = J(this.hips, 0.092, -0.05, 0);
+    const legC = bottom !== skin;
+    for (const [h, k] of [[this.hipL, 0], [this.hipR, 1]]) M(h, A.limbGeo('thigh', 0.44, legC ? { cloth: 1, seed: k + seed } : {}), bottom);
     this.knL = J(this.hipL, 0, -0.44, 0); this.knR = J(this.hipR, 0, -0.44, 0);
-    this.knL.add(limb(0.058, 0.32, bottom === skin ? skin : bottom)); this.knR.add(limb(0.058, 0.32, bottom === skin ? skin : bottom));
-    for (const kn of [this.knL, this.knR]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.22), dark); f.position.set(0, -0.43, -0.05); f.castShadow = true; kn.add(f); }
+    for (const [k, n] of [[this.knL, 0], [this.knR, 1]]) {
+      M(k, A.limbGeo('calf', 0.4, legC ? { cloth: 1, bend: 0.05, until: 0.98, seed: n + 7 } : {}), bottom);
+      const f = M(k, A.shoeGeo(), legC ? sole : skin); f.position.set(0, -0.425, -0.05);
+    }
 
     if (o.legless) { this.hipL.visible = false; this.hipR.visible = false; }
     this.human = !!outfit.human;

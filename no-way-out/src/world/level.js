@@ -6,6 +6,7 @@ import { Batcher } from './batcher.js';
 import { PROPS, PropCtx, boxGeo } from './props.js';
 import './props2.js';
 import { buildClutter } from './clutter.js';
+import { LightShafts } from '../render/shafts.js';
 import { getMat, colorMat, emissiveMat, decalMat, signMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
 import { LightSystem } from '../render/lighting.js';
 import { Door } from './door.js';
@@ -75,6 +76,7 @@ export class Level {
     }
     for (const l of def.lights) this._addLight(l);
     for (const d of def.decals) this._addDecal(d);
+    this.shafts = new LightShafts(this, this.root);
     // Raumdetails (Schmutz, Papier, Schutt, Pfützen, Wasserflecken, Deckenplatten)
     try { this.clutterCount = buildClutter(this, this.chapter.id, { density: quality.clutter ?? 1 }); } catch (e) { console.error('Raumdetails:', e); }
     for (const s of def.signs) this._addSign(batch, s);
@@ -414,6 +416,8 @@ export class Level {
       mode: l.mode || kind.mode || 'steady', group: l.group || 'main', on: l.on !== false, mats,
       emissiveBase: l.emissive ?? 2.2, id: l.id || null, cone: l._cone || null, speed: l.speed, motionRadius: l.motionRadius,
       buzz: l.buzz,
+      // Lichtschacht im Dunst unter Deckenleuchten (nicht für Notlichter, Bildschirme, Straßenlaternen ohne Decke)
+      shaft: l.shaft === false || !['panel', 'tube', 'bulb'].includes(meshType) ? null : meshType === 'bulb' ? { w: 0, d: 0 } : { w: l.rot ? 0 : 0.45, d: l.rot ? 0.45 : 0 },
     });
     return fx;
   }
@@ -587,6 +591,7 @@ export class Level {
     this.time += dt;
     for (const d of this.doors) d.update(dt);
     this.lights.update(dt, camPos);
+    if (this.shafts) this.shafts.update(dt, this.lights);
     // Bewegungsmelder-Lichter verändern Ambient
     for (const f of this.lights.fixtures) {
       if (f.mode !== 'motion') continue;

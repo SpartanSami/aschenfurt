@@ -40,7 +40,7 @@ export class LightSystem {
       cur: 1, state: 1, timer: rng.range(0, 3), phase: rng.range(0, 6.28),
       motionRadius: f.motionRadius ?? 5, motionTimer: 0,
       id: f.id || null,
-      cone: f.cone || null,
+      cone: f.cone || null, shaft: f.shaft || null,
       buzz: f.buzz ?? (f.mode === 'flicker' || f.mode === 'broken'),
       speed: f.speed ?? 1,
     };

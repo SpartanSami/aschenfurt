@@ -6,6 +6,7 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { QUALITY, IS_TOUCH } from '../core/config.js';
 import { GRID_UNIFORMS } from './materials.js';
 
@@ -20,6 +21,29 @@ class DualRenderPass extends Pass {
     if (this.scene && this.camera) { renderer.render(this.scene, this.camera); this.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }
     if (this.vmScene && this.vmCamera) { renderer.clearDepth(); renderer.render(this.vmScene, this.vmCamera); }
     renderer.autoClear = oldAuto;
+  }
+}
+
+// Umgebungsverdeckung (Qualität „Hoch“): dunkelt Ecken, Fugen und Kontaktstellen ab. Durchsichtige und leuchtende
+// Dinge (Glas, Lichtkegel, Staub, Lichtpunkte) werden dabei ausgeblendet, sonst entstünden dunkle Ränder um sie.
+class AOPass extends GTAOPass {
+  _overrideVisibility() {
+    const cache = this._visibilityCache;
+    this.scene.traverse((o) => {
+      if (!o.visible) return;
+      const m = o.material;
+      if (o.isPoints || o.isLine || o.isSprite || (o.isMesh && m && !Array.isArray(m) && (m.transparent || m.blending === THREE.AdditiveBlending || m.isShaderMaterial))) { o.visible = false; cache.push(o); }
+    });
+  }
+}
+// Hände und Waffe nach der Umgebungsverdeckung zeichnen
+class ViewmodelPass extends Pass {
+  constructor() { super(); this.needsSwap = false; this.scene = null; this.camera = null; }
+  render(renderer, writeBuffer, readBuffer) {
+    if (!this.scene || !this.camera) return;
+    const old = renderer.autoClear; renderer.autoClear = false;
+    renderer.setRenderTarget(readBuffer); renderer.clearDepth(); renderer.render(this.scene, this.camera);
+    renderer.autoClear = old;
   }
 }
 
@@ -120,6 +144,15 @@ export class Renderer {
     this.composer = new EffectComposer(this.r, rt);
     this.scenePass = new DualRenderPass();
     this.composer.addPass(this.scenePass);
+    this.ao = null; this.vmPass = null;
+    if (q.ao && this.settings.ao !== false) {
+      this.ao = new AOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), 4, 4);
+      this.ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.6, thickness: 1.2, scale: 1.15, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1.5, rings: 2, samples: 12 });
+      this.ao.blendIntensity = 0.95;
+      this.composer.addPass(this.ao);
+      this.vmPass = new ViewmodelPass(); this.composer.addPass(this.vmPass);
+    }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.35, 1.15);
     this.bloom.enabled = q.bloom && this.settings.bloom;
     this.composer.addPass(this.bloom);
@@ -150,7 +183,9 @@ export class Renderer {
 
   render(scene, camera, vmScene, vmCamera, dt) {
     const s = this.scenePass;
-    s.scene = scene; s.camera = camera; s.vmScene = vmScene; s.vmCamera = vmCamera;
+    s.scene = scene; s.camera = camera;
+    if (this.ao) { this.ao.scene = scene; this.ao.camera = camera; this.ao.updateGtaoMaterial({}); s.vmScene = null; this.vmPass.scene = vmScene; this.vmPass.camera = vmCamera; }
+    else { s.vmScene = vmScene; s.vmCamera = vmCamera; }
     GRID_UNIFORMS.uCamWorld.value.copy(camera.matrixWorld);
     const u = this.final.uniforms;
     u.uTime.value += dt;

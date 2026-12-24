@@ -26,7 +26,7 @@ export class Zombie {
     const type = ZOMBIE_TYPES[def.type || 'shambler'] || ZOMBIE_TYPES.shambler;
     this.type = type;
     this.rng = new RNG((def.x * 131 + def.z * 71) | 0);
-    this.model = new Humanoid({ outfit: def.outfit || type.outfit || 'gown', skin: def.skin || this.rng.pick(['zombie', 'zombie2', 'zombie3']), pose: type.crawl ? 'crawl' : (def.pose || 'stand'), legless: def.legless ?? type.legless, hair: def.hair ?? this.rng.pick([0x1a1410, 0x3a2a1a, 0x5a5048, 0x111111]), hairStyle: def.hairStyle || this.rng.pick(['short', 'short', 'long', 'none']), scale: def.scale || (0.94 + this.rng.next() * 0.12), tornSleeve: this.rng.chance(0.3), limp: def.limp });
+    this.model = new Humanoid({ outfit: def.outfit || type.outfit || 'gown', skin: def.skin || this.rng.pick(['zombie', 'zombie2', 'zombie3']), pose: type.crawl ? 'crawl' : (def.pose || 'stand'), legless: def.legless ?? type.legless, seed: (def.x * 7 + def.z * 13) | 0, bulk: type.bulk, growths: type.growths, hair: def.hair ?? this.rng.pick([0x1a1410, 0x3a2a1a, 0x5a5048, 0x111111]), hairStyle: def.hairStyle || this.rng.pick(['short', 'short', 'long', 'none']), scale: def.scale || (0.94 + this.rng.next() * 0.12), tornSleeve: this.rng.chance(0.3), limp: def.limp });
     this.root = this.model.root;
     this.pos = new THREE.Vector3(def.x, game.level.grid.heightAt(def.x, def.z), def.z);
     this.home = { x: def.x, z: def.z, yaw: def.yaw ?? 0 };
