@@ -188,6 +188,9 @@ export class StoryCtx {
   noise(x, z, r, kind = 'event') { this.game.noise.emit(x, z, r, kind); }
   music(level) { this.game.audio.music && this.game.audio.music.setForced(level); }
   sting() { this.game.audio.music && this.game.audio.music.sting(); }
+  // Aufzug/Gondel, Hubschrauber und langsamer Nebelwechsel (z. B. Wohnung → Dach)
+  lift(id) { return this.game.level.liftById.get(id); }
+  fog(density, s = 2, color = null) { const f = this.game.scene.fog, d0 = f.density, c0 = f.color.clone(), c1 = color == null ? null : new THREE.Color(color), T = Math.max(0.01, s); let t = 0; this.game._fogTween = (dt) => { t = Math.min(T, t + dt); const k = t / T; f.density = d0 + (density - d0) * k; if (c1) f.color.copy(c0).lerp(c1, k); return t >= T; }; }
   shake(a) { this.game.player.trauma = Math.min(1, this.game.player.trauma + a); }
   fade(to, s = 1) { this.game.fx.fadeTo(to, s); return this.wait(s); }
   checkpoint(id) { return this.game.checkpoint(id); }

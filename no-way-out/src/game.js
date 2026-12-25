@@ -8,6 +8,8 @@ import { SaveManager } from './core/save.js';
 import { bus } from './core/events.js';
 import { Renderer } from './render/renderer.js';
 import { setTextureQuality } from './render/textures.js';
+import { loadPhotos, setPhotoQuality, setEnvironment } from './render/photo.js';
+import { preparePhotoScales, setSurfaceQuality } from './render/materials.js';
 import { TouchControls } from './ui/touch.js';
 import { PhoneUI } from './ui/phoneui.js';
 import { FX } from './render/fx.js';
@@ -41,6 +43,20 @@ function freshState() {
   return { flags: {}, done: new Set(), picked: new Set(), doors: {}, power: {}, removed: new Set(), hasPhone: false, fragments: new Set() };
 }
 
+// Lichtbild der Handy-LED: heller Kern, weicher Ring, leichte Unregelmäßigkeiten der Linse
+function flashCookie() {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); if (!x) return null;
+  const d = x.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n * 2 - 1, v = (j + 0.5) / n * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u);
+    let k = 0.42 + 0.58 * Math.exp(-r * r * 7) + 0.13 * Math.exp(-(((r - 0.62) / 0.07) ** 2)) - 0.1 * Math.exp(-(((r - 0.5) / 0.05) ** 2));
+    k *= 1 + 0.05 * Math.sin(a * 3 + 0.8) * r + 0.035 * Math.sin(a * 7 + r * 9) * r;
+    const w = Math.max(0, Math.min(1, k)), o = (j * n + i) * 4, e = r > 0.55 ? Math.min(1, (r - 0.55) * 1.4) : 0;
+    d.data[o] = 255 * w; d.data[o + 1] = 255 * w * (1 - 0.03 * e); d.data[o + 2] = 255 * w * (1 - 0.1 * e); d.data[o + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
+}
+
 export class Game {
   constructor(root) {
     this.root = root;
@@ -52,6 +68,9 @@ export class Game {
     const q = QUALITY[this.settings.quality] || QUALITY.medium;
     // Tablets: kleinere Texturen (Speichergrenze für Zeichenflächen in Safari)
     setTextureQuality(IS_TOUCH ? Math.min(q.texSize, 256) : q.texSize, Math.min(8, this.renderer.r.capabilities.getMaxAnisotropy()));
+    setPhotoQuality(IS_TOUCH && this.settings.quality !== 'high' ? 512 : q.photo, IS_TOUCH || !q.surf ? 256 : 512, Math.min(IS_TOUCH ? 4 : 8, this.renderer.r.capabilities.getMaxAnisotropy()));
+    setSurfaceQuality(q.surf);
+    loadPhotos();   // läuft im Menü schon im Hintergrund
     // Grafikkontext verloren (z. B. iPad im Hintergrund unter Speicherdruck): nach der Wiederherstellung neu laden,
     // der Spielstand liegt am letzten Checkpoint.
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; });
@@ -69,6 +88,9 @@ export class Game {
     this.flash.shadow.camera.near = 0.15; this.flash.shadow.camera.far = 24;
     this.flash.shadow.bias = -0.0006; this.flash.shadow.normalBias = 0.03;
     this.scene.add(this.flash); this.scene.add(this.flash.target);
+    this.flash.map = flashCookie();
+    // Streulicht: Der angestrahlte Fleck erhellt seine Umgebung (ein einfaches Punktlicht kurz vor dem Auftreffpunkt)
+    this.bounce = new THREE.PointLight(0xffecd2, 0, 7.5, 1.5); this.bounceT = 3; this.bounce.visible = !!q.surf; this.scene.add(this.bounce);
     this.flashDir = new THREE.Vector3(0, 0, -1);
     this.secCam = new THREE.PerspectiveCamera(70, 1, 0.1, 60);
     this.state = freshState();
@@ -147,7 +169,7 @@ export class Game {
   setQuality(name) {
     this.settings.quality = name;
     const q = QUALITY[name];
-    this.renderer.setQuality(name);
+    this.renderer.setQuality(name); setSurfaceQuality(q.surf); this.bounce.visible = !!q.surf;
     this.flash.shadow.mapSize.set(q.shadow, q.shadow);
     if (this.flash.shadow.map) { this.flash.shadow.map.dispose(); this.flash.shadow.map = null; }
     saveSettings(this.settings);
@@ -215,6 +237,9 @@ export class Game {
     this.menu.loading(true);
     this.input.requestLock();
     await new Promise((r) => setTimeout(r, 30));
+    // Foto-Oberflächen abwarten; dauert es zu lange, geht es mit den gerechneten Texturen weiter
+    await Promise.race([loadPhotos(), new Promise((r) => setTimeout(r, 30000))]);
+    preparePhotoScales();
     this._teardown();
     const chapter = CHAPTERS[id];
     this.chapter = chapter;
@@ -240,6 +265,8 @@ export class Game {
     level.updateGridTex(); level.updateAmbient();
     // Umgebung
     const env = chapter.env || {};
+    setEnvironment(env.refl || { ch1: 'klinik', ch1b: 'klinik', ch2: 'klinik', ch2c: 'klinik', ch3: 'garage', ch4b: 'garage', ch3b: 'keller', ch5: 'nacht' }[id] || 'keller');
+    this._fogTween = null;
     this.scene.fog = new THREE.FogExp2(env.fog ?? 0x050607, env.fogDensity ?? 0.055);
     this.scene.background = new THREE.Color(env.bg ?? 0x020203);
     this.hemi.color.setHex(env.hemiSky ?? 0x6070a0); this.hemi.groundColor.setHex(env.hemiGround ?? 0x101010);
@@ -787,9 +814,11 @@ export class Game {
       else if (inp.pressed('pause') && !this.camView && !this.qte) { this._allowUnlock = true; this.input.exitLock(); this.pause(); }
       else if (this.camView) {
         this._updateCams();
+        for (const l of this.level.lifts) l.update(dt, this);
         this._world(dt * 1.0, true);
       } else {
         this.phone.update(dt, inp);
+        for (const l of this.level.lifts) l.update(dt, this);   // vor den Figuren: der Boden trägt sie mit
         if (this.qte) { this._updateQTE(dt); this.player.update(dt, inp); }
         else { this.player.update(dt, inp); this.weapon.update(dt, inp); }
         this._world(dt, false);
@@ -827,6 +856,7 @@ export class Game {
     this.pathBudget = 5;
     for (const z of this.zombies) z.update(dt);
     for (const n of this.npcs) n.update(dt);
+    if (this._fogTween && this._fogTween(dt)) this._fogTween = null;
     this.level.update(dt, this.camera.position);
     this.automap.update(dt);
     this._tickEmitters(dt);
@@ -862,6 +892,9 @@ export class Game {
     fl.target.position.copy(fl.position).addScaledVector(this.flashDir, 10);
     fl.intensity = p.flashlight && p.mode !== 'hidden' ? 26 : (p.flashlight && p.mode === 'hidden' ? 8 : 0);
     fl.visible = p.flashlight;
+    const bt = this.beam._length(fl.position, this.flashDir); this.bounceT += (bt - this.bounceT) * Math.min(1, dt * 10);
+    this.bounce.position.copy(fl.position).addScaledVector(this.flashDir, Math.max(0.3, this.bounceT - 0.35 - this.bounceT * 0.22));
+    this.bounce.intensity = fl.intensity * 0.085 / (1 + this.bounceT * 0.1);
     this.beam.update(dt, this.camera, fl, this.flashDir, p.flashlight && p.mode !== 'hidden' && !camMode, this.canvas.height);
   }
 

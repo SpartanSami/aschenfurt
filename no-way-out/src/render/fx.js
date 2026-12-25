@@ -132,7 +132,10 @@ export class FX {
     }
     if (this.rain) {
       const cam = game.camera;
-      this.rain.position.set(cam.position.x, 0, cam.position.z);
+      // Regen folgt der Kamera auch in der Höhe (Dach) und fällt nur im Freien
+      const lv = game.level, ri = lv ? lv.grid.idx(Math.max(0, Math.min(lv.grid.w - 1, Math.floor(cam.position.x))), Math.max(0, Math.min(lv.grid.h - 1, Math.floor(cam.position.z)))) : -1, rm = lv && lv.def.rooms[lv.grid.room[ri]];
+      this.rain.visible = !rm || rm.outdoor;
+      this.rain.position.set(cam.position.x, cam.position.y - 3.5, cam.position.z);
       const pos = this.rain.geometry.attributes.position;
       const arr = pos.array;
       for (let i = 0; i < arr.length; i += 6) {

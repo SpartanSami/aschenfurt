@@ -115,6 +115,7 @@ export function buildClutter(level, chapterId, opts = {}) {
     const walls = [];
     if (isSolid(i, j - 1)) walls.push('n'); if (isSolid(i, j + 1)) walls.push('s');
     if (isSolid(i + 1, j)) walls.push('e'); if (isSolid(i - 1, j)) walls.push('w');
+    if (room.lift) continue;   // Fahrende Böden: Schmutz würde stehen bleiben
     const outdoor = room.outdoor, wet = room.wet || outdoor;
     // Bodenflecken (Schmutz, Öl in der Garage)
     if (rng.chance(0.07 * st.grime * dens)) {

@@ -77,6 +77,13 @@ add('scream_far', 'Distant scream of a person echoing through an empty building,
 add('bang_far', 'Distant heavy metallic bang echoing through a large building, ' + NM, 2.5, 2)
 add('creak', 'Old building metal structure groaning and creaking, distant, ' + NM, 3, 2)
 add('siren', 'Distant police siren in a city at night, faint and far away, ' + NM, 12, 1, 'loop')
+# Hochhaus Nordring und Tresore
+add('heli', 'Military transport helicopter hovering close overhead, heavy rotor blades chopping, turbine whine low in the mix, steady, ' + NM, 8, 1, 'loop')
+add('explosion', 'Huge helicopter crash explosion down in a city street, heavy low boom, debris raining, long rumbling tail, ' + NM, 5, 1)
+add('cable', 'Thick steel cable jerking under load and a metal platform lurching to a stop, metallic twang and clank, ' + NM, 2.4, 1)
+add('knock', 'Knuckles knocking three times on a wooden apartment door in a stairwell, ' + NM, 1.4, 1)
+add('safe_open', 'Small steel safe: heavy handle turned, bolts retract, door swings open, close, ' + NM, 1.6, 1)
+add('bodyfall', 'Heavy body falling from great height and hitting wet concrete, single dull thud, ' + NM, 1.2, 1)
 # Raumatmosphären (Endlosschleifen)
 A = [('amb_hospital', 'Inside a large empty old building at night, soft airflow from ventilation ducts, occasional distant metal creak and water drip with echo, broad noisy air'),
      ('amb_lab', 'Underground research laboratory, low electrical room tone, quiet air circulation, far machinery'),
@@ -86,6 +93,7 @@ A = [('amb_hospital', 'Inside a large empty old building at night, soft airflow 
      ('amb_mall', 'Abandoned shopping mall at night, echoing air, faint buzzing sign, distant creak'),
      ('amb_city', 'Rainy deserted city street at night, steady rain, wind, very distant sirens'),
      ('amb_house', 'Old apartment building stairwell at night, soft creaking wood, wind at windows, faint muffled neighbour sounds'),
+     ('amb_roof', 'High rooftop of a tower block at night, strong cold wind gusts, light rain on metal, far away sirens and rumbling city below'),
      ('amb_deep', 'Dark flooded underground chamber, very deep rumble, slow drips, something large breathing far away')]
 for aid, d in A: add(aid, f'{d}, calm steady seamless loop, natural recording, ' + NM + 'no high pitched whine', 20, 1, 'loop', 0.4)
 # Musikflächen

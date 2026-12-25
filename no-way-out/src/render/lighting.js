@@ -6,7 +6,7 @@ import { RNG } from '../core/rng.js';
 const rng = new RNG(4242);
 
 export class LightSystem {
-  constructor(scene, grid, poolSize = 8) {
+  constructor(scene, grid, poolSize = 8, key = false) {
     this.scene = scene;
     this.grid = grid;
     this.fixtures = [];
@@ -24,6 +24,14 @@ export class LightSystem {
       this.pool.push({ light: l, fixture: null, fade: 0 });
     }
     this.listenerPos = new THREE.Vector3();
+    // Die maßgebliche Deckenlampe wirft echte Schatten (Möbel, Zombies): ein Strahler übernimmt den Großteil ihres Lichts,
+    // das Punktlicht aus dem Vorrat behält den Rest als weiche Aufhellung.
+    this.key = null;
+    if (key) {
+      const l = new THREE.SpotLight(0xffffff, 0, 9, 1.16, 0.85, 2); l.castShadow = true;
+      l.shadow.mapSize.set(512, 512); l.shadow.camera.near = 0.25; l.shadow.camera.far = 9; l.shadow.bias = -0.0012; l.shadow.normalBias = 0.045; l.shadow.autoUpdate = false;
+      this.root.add(l); this.root.add(l.target); this.key = { light: l, f: null, next: null, k: 0, n: 0 };
+    }
   }
 
   add(f) {
@@ -111,23 +119,42 @@ export class LightSystem {
       }
     }
     this.selTimer -= dt;
-    if (this.selTimer <= 0) { this.selTimer = 0.12; this._select(px, pz); }
+    if (this.selTimer <= 0) { this.selTimer = 0.12; this._select(px, pz, camPos.y ?? null); }
+    if (this.key) this._updateKey(dt, px, pz, camPos.y ?? 1.6);
     for (const s of this.pool) {
       if (!s.fixture) { s.light.intensity = 0; continue; }
       s.fade = Math.min(1, s.fade + dt * 5);
       const f = s.fixture;
-      s.light.intensity = f.intensity * f.cur * s.fade;
+      s.light.intensity = f.intensity * f.cur * s.fade * (this.key && this.key.f === f ? 1 - 0.68 * this.key.k : 1);
+      if (s.light.position.y !== f.y - 0.12 || f.live) s.light.position.set(f.x, f.y - 0.12, f.z);   // bewegte Lampen (Aufzug, Hubschrauber)
     }
   }
 
-  _select(px, pz) {
+  _updateKey(dt, px, pz, py) {
+    const K = this.key, g = this.grid; let best = null, bs = 0;
+    for (const f of this.fixtures) {
+      if (!f.on || f.mode === 'off' || !this.powered(f) || f.live) continue;
+      const d2 = (f.x - px) ** 2 + (f.z - pz) ** 2; if (d2 > 90 || Math.abs(f.y - py) > 4.5 || f.y < py + 0.35) continue;
+      let sc = f.intensity * (f.mode === 'broken' || f.mode === 'motion' ? 0.25 + 0.5 * f.cur : 1) / (1 + d2 * 0.22);
+      if (f === K.f) sc *= 1.5;
+      if (sc > bs && g.losLight(f.x, f.z, px, pz)) { bs = sc; best = f; }
+    }
+    if (best !== K.f) { K.k = Math.max(0, K.k - dt * 3.5); if (K.k === 0) { K.f = best; if (best) { const l = K.light; l.position.set(best.x, best.y - 0.14, best.z); l.target.position.set(best.x, best.y - 5, best.z); l.color.copy(best.color); l.distance = l.shadow.camera.far = Math.max(6, best.range * 1.15); l.shadow.camera.updateProjectionMatrix(); l.shadow.needsUpdate = true; } } }
+    else if (best) K.k = Math.min(1, K.k + dt * 3.5);
+    K.light.intensity = K.f ? K.f.intensity * K.f.cur * K.k * 0.95 : 0;
+    if (++K.n % 2 === 0 && K.light.intensity > 0.01) K.light.shadow.needsUpdate = true;
+  }
+
+  _select(px, pz, py = null) {
     const g = this.grid;
     const cands = [];
     for (const f of this.fixtures) {
       if (!f.on || !this.powered(f) || f.mode === 'off') continue;
       const d = Math.hypot(f.x - px, f.z - pz);
       if (d > f.range + 16) continue;
-      let score = (f.intensity * (0.3 + 0.7 * Math.max(f.cur, f.mode === 'broken' || f.mode === 'motion' ? 0.3 : 0))) / (1 + (d * d) / (f.range * f.range));
+      const dy = py == null ? 0 : Math.max(0, Math.abs(f.y - py) - 2);   // Lampen anderer Etagen zählen kaum
+      if (dy > f.range + 6) continue;
+      let score = (f.intensity * (0.3 + 0.7 * Math.max(f.cur, f.mode === 'broken' || f.mode === 'motion' ? 0.3 : 0))) / (1 + (d * d + dy * dy * 3) / (f.range * f.range));
       if (!g.losLight(f.x, f.z, px, pz)) score *= 0.3;
       cands.push({ f, score });
     }
@@ -196,5 +223,6 @@ export class LightSystem {
   dispose() {
     this.scene.remove(this.root);
     for (const s of this.pool) s.light.dispose();
+    if (this.key) this.key.light.dispose();
   }
 }

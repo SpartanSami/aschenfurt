@@ -52,7 +52,7 @@ const FinalShader = {
     tDiffuse: { value: null },
     uTime: { value: 0 },
     uGrain: { value: 0.05 },
-    uVignette: { value: 0.35 },
+    uVignette: { value: 0.12 },
     uInjury: { value: 0 },
     uDamage: { value: 0 },
     uFade: { value: 0 },
@@ -64,11 +64,32 @@ const FinalShader = {
     uBlur: { value: 0 },
     uCam: { value: 0 },
     uGrade: { value: 1 },
+    uSharp: { value: 0.35 },
+    uFxaa: { value: 1 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uInjury, uDamage, uFade, uBright, uPulse, uBlur, uCam, uGrade;
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uInjury, uDamage, uFade, uBright, uPulse, uBlur, uCam, uGrade, uSharp, uFxaa;
     uniform vec3 uFadeColor, uTint; uniform vec2 uRes; varying vec2 vUv;
+    float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+    // Kantenglättung (ohne MSAA) und leichtes Nachschärfen in einem Schritt
+    vec3 scene(vec2 uv){
+      vec2 px = 1.0 / uRes; vec3 m = texture2D(tDiffuse, uv).rgb;
+      vec3 a = texture2D(tDiffuse, uv + vec2(-1.0, -1.0) * px).rgb, b = texture2D(tDiffuse, uv + vec2(1.0, -1.0) * px).rgb, c = texture2D(tDiffuse, uv + vec2(-1.0, 1.0) * px).rgb, d = texture2D(tDiffuse, uv + vec2(1.0, 1.0) * px).rgb;
+      float la = lum(a), lb = lum(b), lc = lum(c), ld = lum(d), lm = lum(m), mn = min(lm, min(min(la, lb), min(lc, ld))), mx = max(lm, max(max(la, lb), max(lc, ld)));
+      vec3 o = m;
+      if (uFxaa > 0.5 && mx - mn > max(0.035, mx * 0.13)) {
+        vec2 dir = vec2(-((la + lb) - (lc + ld)), (la + lc) - (lb + ld));
+        float rd = max((la + lb + lc + ld) * 0.03125, 0.0078125), inv = 1.0 / (min(abs(dir.x), abs(dir.y)) + rd);
+        dir = clamp(dir * inv, -8.0, 8.0) * px;
+        vec3 A = 0.5 * (texture2D(tDiffuse, uv + dir * -0.1667).rgb + texture2D(tDiffuse, uv + dir * 0.1667).rgb);
+        vec3 B = A * 0.5 + 0.25 * (texture2D(tDiffuse, uv + dir * -0.5).rgb + texture2D(tDiffuse, uv + dir * 0.5).rgb);
+        float lB = lum(B); o = (lB < mn || lB > mx) ? A : B;
+      } else {
+        o = clamp(m + (m - (a + b + c + d) * 0.25) * uSharp, min(m, min(min(a, b), min(c, d))), max(m, max(max(a, b), max(c, d))));
+      }
+      return o;
+    }
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 uv = vUv;
@@ -77,11 +98,9 @@ const FinalShader = {
       // Überwachungskamera: Linsenverzerrung
       if (uCam > 0.5) { uv = 0.5 + c * (1.0 + 0.12 * r * r); }
       // leichte Farbsäume zum Bildrand hin (Objektiv), stärker bei Verletzung und Treffern
-      float ca = (0.0035 + uInjury * 0.004 + uDamage * 0.012) * r;
-      vec3 col;
-      col.r = texture2D(tDiffuse, uv + c * ca).r;
-      col.g = texture2D(tDiffuse, uv).g;
-      col.b = texture2D(tDiffuse, uv - c * ca).b;
+      float ca = (0.0022 + uInjury * 0.004 + uDamage * 0.012) * r;
+      vec3 col = scene(uv);
+      if (ca > 0.0009) { col.r += texture2D(tDiffuse, uv + c * ca).r - texture2D(tDiffuse, uv).r; col.b += texture2D(tDiffuse, uv - c * ca).b - texture2D(tDiffuse, uv).b; }
       // Unschärfe bei schwerer Verletzung (zu den Rändern hin)
       float bl = uBlur * smoothstep(0.15, 0.6, r);
       if (bl > 0.01) {
@@ -104,12 +123,12 @@ const FinalShader = {
       col = pow(max(col, 0.0), vec3(1.0 / uBright));
       // Vignette + rote Ränder
       float vig = smoothstep(0.85, 0.2, r * (1.0 + uVignette + uInjury * 0.35 + uPulse * 0.15));
-      col *= mix(1.0, vig, 0.85);
+      col *= mix(1.0, vig, 0.75);
       float edge = smoothstep(0.3, 0.75, r);
       col = mix(col, vec3(0.35, 0.0, 0.0), edge * (uDamage * 0.75 + uInjury * 0.22 * (0.6 + 0.4 * uPulse)));
       // Filmkörnung
       float n = hash(uv * uRes + fract(uTime * 7.13) * 100.0) - 0.5;
-      col += n * uGrain * (0.6 + (1.0 - l) * 0.8);
+      col += n * uGrain * (0.35 + 0.65 * smoothstep(0.0, 0.25, l));
       if (uCam > 0.5) {
         col = vec3(dot(col, vec3(0.3, 0.6, 0.1))) * vec3(0.75, 1.0, 0.8);
         col *= 0.85 + 0.15 * sin(uv.y * uRes.y * 1.2 + uTime * 20.0);
@@ -189,8 +208,9 @@ export class Renderer {
     GRID_UNIFORMS.uCamWorld.value.copy(camera.matrixWorld);
     const u = this.final.uniforms;
     u.uTime.value += dt;
-    u.uGrain.value = this.settings.grain ? 0.055 : 0.0;
+    u.uGrain.value = this.settings.grain ? 0.032 : 0.0;
     u.uBright.value = this.settings.brightness || 1;
+    u.uFxaa.value = this.quality.msaa ? 0 : 1; u.uSharp.value = 0.3 + (1 - Math.min(1, this.dyn)) * 0.6;
     this.bloom.enabled = this.quality.bloom && this.settings.bloom;
     this.composer.render(dt);
   }

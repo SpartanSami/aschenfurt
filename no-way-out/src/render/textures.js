@@ -222,6 +222,7 @@ const GEN = {
       c = mix(c, rgb(95, 85, 70), Math.min(0.6, grime));
       return { ...c, h: 0.5 + n * 0.05, ro: 0.82 + n * 0.1 };
     });
+    if (o.dado) { const dh = s * (1.35 / 3); p.rect(0, s - dh, s, dh, o.dado, null, '#5a5a5a'); p.rect(0, s - dh - 3, s, 4, o.dadoLine || 'rgba(60,40,20,0.8)', null, null); for (let i = 0; i < 26; i++) p.blob(p.rng.range(0, s), s - p.rng.range(0, dh), p.rng.range(8, 34), 'rgba(30,24,14,0.12)', null, null); }
     // Sockelleiste
     const bh = s * (0.1 / 3);
     p.rect(0, s - bh, s, bh, o.base || '#4a4c4a', '#8a8a8a', '#7a7a7a');
@@ -232,6 +233,49 @@ const GEN = {
       p.wrapped((ox) => p.stroke([[x + ox, y], [x + ox + l * 0.5, y + p.rng.range(-2, 2)], [x + ox + l, y + p.rng.range(-4, 4)]], p.rng.range(1, 2.5), 'rgba(60,56,50,0.16)', null, '#c8c8c8', 0.5));
     }
     for (let i = 0; i < (o.stains ?? 3); i++) p.blob(p.rng.range(0, s), p.rng.range(s * 0.3, s * 0.9), p.rng.range(15, 50), 'rgba(110,95,60,0.1)', null, null);
+  },
+  // Tapete (3 m hoch): Streifen, Ranken oder Punkte, mit Fußleiste, Nahtkanten, Nikotinschleier und abgelösten Bahnen
+  wallpaper(p, o) {
+    const s = p.w, base = hexToRgb(o.color || '#b9ab8c'), alt = hexToRgb(o.alt || '#a69673'), kind = o.kind || 'stripes', tau = Math.PI * 2;
+    p.fill((u, v) => {
+      const n = p.fbm(u, v, 5), yUp = 1 - v; let t = 0;
+      if (kind === 'stripes') { const f = (u * 14) % 1; t = f < 0.5 ? 1 : 0; if (Math.abs(f - 0.5) < 0.03 || f < 0.03) t = 0.4; }
+      else if (kind === 'floral') { const gx = u * 8, gy = v * 12, cx = Math.floor(gx), ox = gx - cx - 0.5, fy = gy + (cx % 2) * 0.5, oy = fy - Math.floor(fy) - 0.5, a = Math.atan2(oy, ox), r = Math.hypot(ox, oy); t = r < 0.17 + 0.09 * Math.cos(a * 5) ? 1 : Math.abs(ox - 0.1 * Math.sin(fy * tau)) < 0.022 ? 0.7 : 0; }
+      else { const gx = u * 10, gy = v * 10, ox = gx - Math.floor(gx) - 0.5, oy = gy - Math.floor(gy) - 0.5; t = Math.hypot(ox, oy) < 0.13 ? 1 : 0; }
+      const k = (0.86 + n * 0.2) * (yUp > 0.9 ? 1 - (yUp - 0.9) * 1.8 : 1) * (yUp < 0.25 ? 0.82 + yUp * 0.72 : 1), seam = (u * 4) % 1 < 0.006 ? 0.86 : 1;
+      return { r: (base.r + (alt.r - base.r) * t) * k * seam, g: (base.g + (alt.g - base.g) * t) * k * seam, b: (base.b + (alt.b - base.b) * t) * k * seam, h: 0.5 + t * 0.03 + n * 0.03, ro: 0.92 };
+    });
+    for (let i = 0; i < 3; i++) p.blob(p.rng.range(0, s), p.rng.range(s * 0.1, s * 0.8), p.rng.range(18, 60), 'rgba(92,70,36,0.13)', null, null);
+    // Helle Rechtecke, wo früher Bilder hingen
+    for (let i = 0; i < 2; i++) { const w = p.rng.range(s * 0.06, s * 0.13); p.rect(p.rng.range(0, s * 0.85), p.rng.range(s * 0.34, s * 0.5), w, w * 1.25, 'rgba(255,248,226,0.09)', null, null); }
+    const bh = s * (0.09 / 3); p.rect(0, s - bh, s, bh, o.skirt || '#6b563c', '#8a8a8a', '#6a6a6a'); p.rect(0, s - bh - 2, s, 2, 'rgba(0,0,0,0.45)', '#202020', null);
+  },
+  // Terrazzo: Splitt in Grau, Ocker und Schwarz (Treppenhäuser)
+  terrazzo(p, o) {
+    const s = p.w, base = hexToRgb(o.color || '#8d887c');
+    p.fill((u, v) => { const n = p.fbm(u, v, 5), k = 0.84 + n * 0.2; return { r: base.r * k, g: base.g * k, b: base.b * k, h: 0.5, ro: 0.34 + n * 0.16 }; });
+    const C = p.C; for (let i = 0; i < 1500; i++) { C.fillStyle = p.rng.pick(['rgba(210,204,190,.5)', 'rgba(60,56,50,.55)', 'rgba(140,108,72,.5)', 'rgba(110,112,112,.5)', 'rgba(170,160,140,.5)']); C.beginPath(); const x = p.rng.range(0, s), y = p.rng.range(0, s), r = p.rng.range(0.8, 3.4); C.ellipse(x, y, r, r * p.rng.range(0.5, 1), p.rng.range(0, 3), 0, 6.3); C.fill(); }
+    for (let i = 0; i < 5; i++) p.blob(p.rng.range(0, s), p.rng.range(0, s), p.rng.range(20, 70), 'rgba(40,34,26,0.14)', null, null);
+    p.rect(0, 0, s, 2, 'rgba(120,104,70,0.8)', '#909090', '#404040'); p.rect(0, 0, 2, s, 'rgba(120,104,70,0.8)', '#909090', '#404040');
+  },
+  // Parkett im Fischgrät- oder Schiffsbodenmuster
+  parquet(p, o) {
+    const base = hexToRgb(o.color || '#8a6238'), N = 8;
+    p.fill((u, v) => {
+      const row = Math.floor(v * N * 2), fv = v * N * 2 - row, off = (row * 0.37) % 1, cu = u * N * 0.5 + off, c = Math.floor(cu), fu = cu - c, id = Math.sin(c * 91.7 + row * 57.3) * 4371.5, tone = id - Math.floor(id);
+      const grain = p.noises[4]((u + tone) * 5, (v + tone) * 60) * 0.26 + p.noises[2](u * 3 + tone * 9, v * 14) * 0.16, gap = fv < 0.05 || fu < 0.008, k = (0.66 + tone * 0.24 + grain) * (gap ? 0.42 : 1);
+      return { r: base.r * k, g: base.g * k, b: base.b * k, h: gap ? 0.3 : 0.5 + grain * 0.12, ro: gap ? 0.9 : 0.42 + tone * 0.16 };
+    });
+    for (let i = 0; i < 4; i++) p.blob(p.rng.range(0, p.w), p.rng.range(0, p.w), p.rng.range(20, 60), 'rgba(24,16,8,0.18)', null, null);
+  },
+  // Dachpappe: Bahnen mit Nähten, Kies, Pfützen (glatt = nass)
+  roofing(p, o) {
+    const s = p.w, base = hexToRgb(o.color || '#4b4c4d');
+    p.fill((u, v) => {
+      const n = p.fbm(u, v, 5), f = p.noises[4](u * 90, v * 90), wet = Math.max(0, Math.min(1, (p.fbm(u + 0.3, v + 0.6, 3, 2) - 0.54) * 9)), seam = (u * 5) % 1 < 0.03, k = (0.72 + n * 0.3 + (f - 0.5) * 0.4 * (1 - wet)) * (1 - wet * 0.42) * (seam ? 0.6 : 1);
+      return { r: base.r * k, g: base.g * k, b: base.b * k, h: 0.5 + (f - 0.5) * 0.24 * (1 - wet) + (seam ? 0.14 : 0), ro: 0.94 - wet * 0.84 };
+    });
+    void s;
   },
   ceilingTiles(p, o) {
     const s = p.w, n = 5, ts = s / n;
@@ -633,7 +677,10 @@ const GEN = {
   },
 };
 
+// Große Flächen mit eigener Zeichnung (Sockel, Fugen, Muster) brauchen auch auf Handys mindestens 512 Punkte
+const BIG = new Set(['wallPaint', 'panel', 'wallpaper', 'facade', 'door']);
 export function getTex(kind, opts = {}, w, h) {
+  if (!w && BIG.has(kind)) w = Math.max(512, TEX_SIZE);
   const key = kind + ':' + JSON.stringify(opts) + ':' + (w || TEX_SIZE) + 'x' + (h || w || TEX_SIZE);
   if (cache.has(key)) return cache.get(key);
   const p = new Painter(hashStr(key), w || TEX_SIZE, h || w || TEX_SIZE);

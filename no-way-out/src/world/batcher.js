@@ -2,7 +2,7 @@
 // und verschmilzt sie zu wenigen Draw-Calls (Frustum-Culling bleibt chunkweise wirksam).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getMat } from '../render/materials.js';
+import { getMat, trackSurface } from '../render/materials.js';
 
 const CHUNK = 16;
 
@@ -26,8 +26,8 @@ export class Batcher {
       b.pos.push(v[i][0], v[i][1], v[i][2]);
       b.nrm.push(n[0], n[1], n[2]);
       b.uv.push(uv[i][0], uv[i][1]);
-      const k = c ? c[i] : 1;
-      b.col.push(k, k, k);
+      const k = c ? c[i] : 1;   // Zahl = Ecken-Verdunklung; [Verdunklung, Höhe über Boden, Abstand zur Decke bzw. Nässe] für den Schmutz-Shader
+      if (k.length) b.col.push(k[0], k[1], k[2]); else b.col.push(k, 0, 0);
     }
     b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -81,10 +81,12 @@ function vcMat(name) {
   const base = getMat(name);
   const m = base.clone();
   m.vertexColors = true;
+  m.defines = { ...base.defines, NWO_WORLD: '' };
   m.onBeforeCompile = base.onBeforeCompile;
   m.customProgramCacheKey = base.customProgramCacheKey;
   m.userData = { ...base.userData };
   m.name = name + '+vc';
+  trackSurface(m);
   vcCache.set(name, m);
   return m;
 }

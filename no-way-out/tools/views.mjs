@@ -9,7 +9,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const [chapter = 'test', prefix = 'v', viewsJson = '[]'] = process.argv.slice(2);
 const views = JSON.parse(viewsJson);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 const srv = http.createServer((req, res) => {
   const p = path.join(root, decodeURIComponent(req.url.split('?')[0]));
   if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
@@ -28,11 +28,12 @@ page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message + '\n' + e.stack
 await page.goto(`http://localhost:${port}/index.html?debug`);
 await page.waitForTimeout(800);
 await page.evaluate((c) => { window.NWO.startChapter(c); }, chapter);
-await page.waitForTimeout(2500);
+const t0 = Date.now(); await page.waitForFunction(() => window.NWO.mode === 'play' && window.NWO.level, null, { timeout: 90000 }); console.log('geladen nach', Date.now() - t0, 'ms'); await page.waitForTimeout(1200);
+if (process.env.HUD !== '1') await page.addStyleTag({ content: '#ui{visibility:hidden!important}/*hud-off*/' });
 let i = 0;
 for (const v of views) {
   const r = await page.evaluate((v) => {
-    const g = window.NWO;
+    const g = window.NWO; g.fx.fade = 0; g.fx.fadeTo(0, 0.01);
     if (v.x !== undefined) { g.player.spawn(v.x, v.z, v.yaw || 0); }
     if (v.pitch !== undefined) g.player.pitch = v.pitch;
     if (v.flash !== undefined) { g.player.flashlight = !!v.flash; g.hands.setFlashlight(!!v.flash); }
@@ -44,5 +45,5 @@ for (const v of views) {
   if (v.shot !== false) await page.screenshot({ path: `tools/out/${prefix}${i}.png`, timeout: 120000 });
   i++;
 }
-console.log(logs.slice(0, 30).join('\n'));
+{ const u = [...new Set(logs.filter((l) => !/GPU stall|useProgram/.test(l)).map((l) => l.slice(0, 700)))]; if (u.length) console.log(u.slice(0, 4).join('\n')); }
 await browser.close(); srv.close();

@@ -24,6 +24,8 @@ export class LevelDef {
     this.sounds = [];
     this.cameras = [];
     this.waters = [];
+    this.lifts = [];
+    this.skylines = [];
     this.defaults = {
       floor: opts.floor || 'h_floor', wall: opts.wall || 'h_wall', ceil: opts.ceil || 'h_ceil',
       height: opts.height ?? 3, ambient: opts.ambient ?? 0.0,
@@ -54,6 +56,16 @@ export class LevelDef {
       g.ceilY[k] = r.floorY + r.height;
     }
   }
+  // Aufzug oder Gondel: Zellen mit beweglichem Boden. o: y Starthöhe, y0/y1 Schacht, cab Kabinenhöhe, kind, wall, outdoor
+  lift(id, x, z, w, h, o = {}) {
+    const r = this.room(o.name || id, x, z, w, h, { floor: 'metal_dark', wall: o.wall || 'concrete_dark', ceil: 'metal', height: o.cab ?? 2.5, floorY: o.y ?? 0, outdoor: !!o.outdoor, ambient: o.ambient ?? 0, tint: o.tint, reverb: o.reverb });
+    r.lift = { y0: o.y0 ?? 0, y1: o.y1 ?? 10 };
+    if (o.noZombie) for (let j = z; j < z + h; j++) for (let i = x; i < x + w; i++) this.grid.set(i, j, F.NOZOMBIE);
+    this.lifts.push({ ...o, id, x, z, w, h, y: o.y ?? 0, room: r.id });
+    return r;
+  }
+  // Stadtsilhouette rund um das Spielfeld (Himmel, Häuser, ferne Feuer, Suchscheinwerfer)
+  skyline(o) { this.skylines.push(o); }
   // Bereich wieder zu Wand machen (Säulen, Nischen)
   solid(x, y, w = 1, h = 1) {
     const g = this.grid;
@@ -100,7 +112,7 @@ export class LevelDef {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
       const k = g.idx(i, j);
       if (g.f[k] & F.DOOR) continue;
-      const nbRoom = [g.room[g.idx(i - 1, j)], g.room[g.idx(i + 1, j)], g.room[g.idx(i, j - 1)], g.room[g.idx(i, j + 1)]].find((v) => v >= 0);
+      const nbRoom = [g.room[g.idx(i - 1, j)], g.room[g.idx(i + 1, j)], g.room[g.idx(i, j - 1)], g.room[g.idx(i, j + 1)]].find((v) => v >= 0 && !this.rooms[v].lift);
       g.f[k] = F.FLOOR | F.GLASS;
       if (nbRoom != null && nbRoom >= 0) { g.room[k] = nbRoom; g.floorY[k] = this.rooms[nbRoom].floorY; g.ceilY[k] = this.rooms[nbRoom].floorY + this.rooms[nbRoom].height; }
       this.glassPanes.push({ x: i, y: j, id: o.id || null, breakable: !!o.breakable, frost: !!o.frost });
@@ -115,7 +127,8 @@ export class LevelDef {
     // Achse bestimmen: Wand links/rechts => Tür liegt entlang X (Durchgang in Z)
     const axis = o.axis || ((g.isFloor(x, y - 1) || g.isFloor(x, y + 1)) ? 'x' : 'z');
     const nb = axis === 'x' ? [g.idx(x, y - 1), g.idx(x, y + 1)] : [g.idx(x - 1, y), g.idx(x + 1, y)];
-    const rid = g.room[nb[0]] >= 0 ? g.room[nb[0]] : g.room[nb[1]];
+    const okRoom = (k2) => g.room[k2] >= 0 && !this.rooms[g.room[k2]].lift;   // Aufzugschächte geben keine Türhöhe vor
+    const rid = okRoom(nb[0]) ? g.room[nb[0]] : g.room[nb[1]];
     const r = this.rooms[rid] || { floorY: 0, height: 3 };
     g.f[k] = F.FLOOR | F.DOOR;
     g.room[k] = rid;

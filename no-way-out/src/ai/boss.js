@@ -52,7 +52,7 @@ export class Koloss extends Zombie {
   _frost(k) {
     if (!this._mats) {
       this._mats = []; const map = new Map();
-      this.root.traverse((o) => { if (!o.isMesh) return; if (!map.has(o.material)) { const m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.userData.base = m.color.clone(); map.set(o.material, m); this._mats.push(m); } o.material = map.get(o.material); });
+      this.root.traverse((o) => { if (!o.isMesh) return; if (!map.has(o.material)) { const m = o.material.clone(); m.defines = { ...o.material.defines }; m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; m.userData.base = m.color.clone(); map.set(o.material, m); this._mats.push(m); } o.material = map.get(o.material); });
     }
     for (const m of this._mats) { m.color.copy(m.userData.base).lerp(new THREE.Color(0xbfe4ff), 0.25 + 0.55 * k); if (m.emissive) { m.emissive.setHex(0x1c3a4a); m.emissiveIntensity = 0.25 * k; } m.roughness = 1 - 0.55 * k; }
   }

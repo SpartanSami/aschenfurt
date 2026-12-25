@@ -13,12 +13,13 @@ export const SAMPLES = {
   pickup: n('pickup', 2), paper: ['paper_1'], bandage: ['bandage_1'], pills: ['pills_1'], glass_break: n('glass_break', 2), glass_wall: ['glass_wall_1'],
   pain: n('pain', 3), gasp: ['gasp_1'], elevator_motor: ['elevator'], elevator_ding: ['ding_1'], alarm: ['alarm'], caralarm: ['caralarm'], buzz_loop: ['generator'], hiss: ['steam'], steam_burst: ['steam_burst_1'],
   thunder: n('thunder', 2), scream_distant: ['scream_far_1'], bang_distant: n('bang_far', 2), metal_creak: n('creak', 2), siren_far: ['siren'], sting: n('sting', 3), ui_save: ['ui_save_1'],
+  heli: ['heli'], explosion: ['explosion_1'], cable: ['cable_1'], knock: ['knock_1'], safe_open: ['safe_open_1'], bodyfall: ['bodyfall_1'],
   z_feed: ['z_feed'], z_horde: ['z_horde'], k_step: n('k_step', 2), breath_run: ['breath_run'],
-  hvac_loop: ['amb_hospital'], lab_loop: ['amb_lab'], garage_loop: ['amb_garage'], tunnel_loop: ['amb_subway'], amb_pump: ['amb_pump'], amb_mall: ['amb_mall'], amb_city: ['amb_city'], amb_house: ['amb_house'], amb_deep: ['amb_deep'],
+  hvac_loop: ['amb_hospital'], lab_loop: ['amb_lab'], garage_loop: ['amb_garage'], tunnel_loop: ['amb_subway'], amb_pump: ['amb_pump'], amb_mall: ['amb_mall'], amb_city: ['amb_city'], amb_house: ['amb_house'], amb_deep: ['amb_deep'], amb_roof: ['amb_roof'],
 };
 // Synthetische Reserve für reine Aufnahme-Namen
 export const FALLBACK = { ricochet: 'click', stab: 'hit', step_wood: 'step_hard', door_metal: 'door_open', door_break: 'door_slam', key_beep: 'beep', key_ok: 'beep_card', key_bad: 'locked', glass_wall: 'glass_break', steam_burst: 'hiss', ui_save: 'notify', z_horde: null, z_feed: null, k_step: 'land', breath_run: null,
-  amb_pump: 'garage_loop', amb_mall: 'hvac_loop', amb_city: 'rain_loop', amb_house: 'hvac_loop', amb_deep: 'garage_loop' };
+  amb_pump: 'garage_loop', amb_mall: 'hvac_loop', amb_city: 'rain_loop', amb_house: 'hvac_loop', amb_deep: 'garage_loop', amb_roof: 'rain_loop', heli: 'buzz_loop', explosion: 'thunder', cable: 'metal_creak', knock: 'door_bash', safe_open: 'unlock', bodyfall: 'land' };
 export const ZVOICE = { idle: n('z_idle', 5), search: n('z_search', 3), alert: n('z_alert', 3), chase: n('z_chase', 4), attack: n('z_attack', 3), death: n('z_death', 3), koloss: n('k_roar', 2), koloss_hurt: n('k_hurt', 2), koloss_death: ['k_death_1'] };
 // Schritte klingen aufgenommen deutlich lauter als synthetisch – hier angleichen
 const GAIN = { step_hard: 0.55, step_concrete: 0.55, step_metal: 0.5, step_gravel: 0.5, step_wet: 0.6, step_wood: 0.6, casing: 0.6, gunshot: 0.95, pain: 0.8, door_open: 0.8, door_close: 0.8 };
@@ -64,5 +65,5 @@ export class SampleBank {
 export const CORE = [...Object.values(ZVOICE).slice(0, 6).flat(), ...n('gun', 3), 'reload_1', 'dryfire_1', ...n('casing', 2), ...n('flesh', 2), ...n('door_open', 2), ...n('door_close', 2), ...n('door_bash', 3), 'door_slam_1', 'locked_1', 'unlock_1', ...n('pickup', 2), 'paper_1', 'bandage_1', ...n('sting', 3), ...n('pain', 3), 'gasp_1', ...n('st_tile', 6), ...n('st_concrete', 6)];
 // Raumatmosphäre und Musik, die ein Abschnitt braucht (wird beim Laden vorbereitet)
 const MUS = ['mus_explore', 'mus_tension', 'mus_chase'];
-export const CHAPTER_AUDIO = { ch1: ['amb_hospital'], ch1b: ['amb_hospital', 'z_horde'], ch2: ['amb_lab'], ch2b: ['amb_pump', 'steam'], ch2c: ['amb_deep', 'mus_boss', 'k_roar_1', 'k_roar_2', 'k_step_1', 'k_step_2', 'k_hurt_1', 'k_hurt_2', 'k_death_1'], ch3: ['amb_garage'], ch3b: ['amb_house', ...n('st_wood', 6)], ch4: ['amb_subway'], ch4b: ['amb_mall', 'z_horde'], ch5: ['amb_city'] };
+export const CHAPTER_AUDIO = { ch3b: ['amb_house', 'amb_roof', 'heli', 'explosion_1', 'cable_1', 'elevator', ...n('st_wood', 6)], ch1: ['amb_hospital'], ch1b: ['amb_hospital', 'z_horde'], ch2: ['amb_lab'], ch2b: ['amb_pump', 'steam'], ch2c: ['amb_deep', 'mus_boss', 'k_roar_1', 'k_roar_2', 'k_step_1', 'k_step_2', 'k_hurt_1', 'k_hurt_2', 'k_death_1'], ch3: ['amb_garage'], ch4: ['amb_subway'], ch4b: ['amb_mall', 'z_horde'], ch5: ['amb_city'] };
 export const chapterAudio = (id) => [...(CHAPTER_AUDIO[id] || []), ...MUS];

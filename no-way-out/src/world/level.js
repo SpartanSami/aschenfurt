@@ -11,6 +11,10 @@ import { LightShafts } from '../render/shafts.js';
 import { getMat, colorMat, emissiveMat, decalMat, signMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
 import { LightSystem } from '../render/lighting.js';
 import { Door } from './door.js';
+import { IS_TOUCH } from '../core/config.js';
+import { Lift } from './lift.js';
+import { Skyline } from './skyline.js';
+import { buildLift } from './props4.js';
 import { makeItemMesh, makeGlint, pulseGlint, ITEM_INFO } from './items.js';
 
 const LIGHT_KINDS = {
@@ -31,6 +35,7 @@ const LIGHT_KINDS = {
   green: { color: 0x3cff8a, intensity: 1.2, range: 3, mesh: 'none' },
 };
 
+const AMB = 2, AMB_C = new THREE.Color();   // Umgebungslicht-Karte: Punkte je Meter
 const SELF_Y = new Set(['oplamp', 'poster', 'exit_sign', 'label', 'tv', 'station_sign', 'cable_tray', 'pipe']);
 
 export class Level {
@@ -50,6 +55,8 @@ export class Level {
     this.dynamic = [];     // animierte Objekte
     this.emitters = [];    // Ambient-Geräuschquellen
     this.glass = [];
+    this.lifts = []; this.liftById = new Map();   // Aufzüge und Gondeln
+    this.skylines = []; this.updaters = [];       // Himmel/Stadt, Hubschrauber usw.
     this.cams = def.cameras || [];
     this.time = 0;
     this.gridDirty = true; this.ambDirty = true; this.ambTimer = 0;
@@ -57,7 +64,7 @@ export class Level {
 
   build(scene, quality) {
     const def = this.def, g = this.grid;
-    this.lights = new LightSystem(scene, g, quality.lights);
+    this.lights = new LightSystem(scene, g, quality.lights, quality.key && !(IS_TOUCH && quality.key < 2));
     const batch = new Batcher();
     this._buildStatic(batch);
     for (const s of def.stairs) if (s.stairs) this._buildStairs(batch, s);
@@ -86,14 +93,16 @@ export class Level {
     for (const t of def.triggers) this.triggers.push({ ...t, inside: false });
     for (const s of def.sounds) this.emitters.push({ ...s, y: s.y ?? 1.5 });
     batch.build(this.root);
+    for (const d of def.lifts) { const l = new Lift(this, d); this.lifts.push(l); this.liftById.set(d.id, l); buildLift(this, l); }
+    for (const s of def.skylines) this.skylines.push(new Skyline(this, s));
     scene.add(this.root);
     // Raster- und Ambient-Texturen
     const W = g.w, H = g.h;
     this.gridData = new Uint8Array(W * H * 4);
     this.gridTex = new THREE.DataTexture(this.gridData, W, H, THREE.RGBAFormat);
     this.gridTex.magFilter = THREE.NearestFilter; this.gridTex.minFilter = THREE.NearestFilter;
-    this.ambData = new Uint8Array(W * H * 4);
-    this.ambTex = new THREE.DataTexture(this.ambData, W, H, THREE.RGBAFormat);
+    this.ambData = new Uint8Array(W * H * 4 * AMB * AMB);
+    this.ambTex = new THREE.DataTexture(this.ambData, W * AMB, H * AMB, THREE.RGBAFormat);
     this.ambTex.magFilter = THREE.LinearFilter; this.ambTex.minFilter = THREE.LinearFilter;
     GRID_UNIFORMS.uGridTex.value = this.gridTex;
     GRID_UNIFORMS.uAmbTex.value = this.ambTex;
@@ -101,12 +110,13 @@ export class Level {
     GRID_UNIFORMS.uGridOn.value = quality.gridShadow ? 1 : 0;
     this.updateGridTex();
     this.updateAmbient();
+    if (quality.surf) this._buildOcclusion(); else GRID_UNIFORMS.uOccTex.value = null;
   }
 
   // ---------------- Statische Geometrie ----------------
   _buildStatic(batch) {
     const g = this.grid, rooms = this.def.rooms;
-    const W = g.w, H = g.h;
+    const W = g.w, H = g.h, rain = !!(this.chapter.env && this.chapter.env.rain);
     const solidAt = (x, y) => !g.inb(x, y) || (g.f[g.idx(x, y)] & F.SOLID) !== 0;
     const aoCorner = (cx, cz) => {
       let n = 0;
@@ -138,7 +148,7 @@ export class Level {
         batch.quad(mat,
           [[x0, ya0, z0], [x1, ya1, z1], [x1, yc1, z1], [x0, yc0, z0]], n,
           [[u0, vOf(ya0)], [u1, vOf(ya1)], [u1, vOf(yc1)], [u0, vOf(yc0)]],
-          [aoB[b], aoB[b], aoB[b + 1], aoB[b + 1]]);
+          [[aoB[b], ya0 - yb0, yt0 - ya0], [aoB[b], ya1 - yb1, yt1 - ya1], [aoB[b + 1], yc1 - yb1, yt1 - yc1], [aoB[b + 1], yc0 - yb0, yt0 - yc0]]);
       }
     };
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -147,13 +157,30 @@ export class Level {
       if (!(v & F.FLOOR) || (v & F.SOLID)) continue;
       const room = rooms[g.room[k]] || rooms[0];
       const fy = g.floorY[k], cy = room.outdoor && room.wallH != null ? fy + room.wallH : g.ceilY[k];
+      const dirs = [
+        [1, 0, [i + 1, j, i + 1, j + 1], [-1, 0, 0]],
+        [-1, 0, [i, j + 1, i, j], [1, 0, 0]],
+        [0, 1, [i + 1, j + 1, i, j + 1], [0, 0, -1]],
+        [0, -1, [i, j, i + 1, j], [0, 0, 1]],
+      ];
+      if (room.lift) {
+        // Schacht: Wände über die ganze Fahrhöhe, offen nur auf Höhe der angrenzenden Räume (Boden und Decke fahren mit)
+        const { y0, y1 } = room.lift;
+        for (const [dx, dy, e, n] of dirs) {
+          const ni = i + dx, nj = j + dy, sol = solidAt(ni, nj), nk = sol ? -1 : g.idx(ni, nj), nr = sol ? null : rooms[g.room[nk]];
+          if (nr && nr.lift) continue;
+          const face = (a, b) => { if (b > a + 0.02) wallFace((nr && nr.edge) || room.wall, e[0], e[1], e[2], e[3], a, a, b, b, n, y0); };
+          if (sol) face(y0, y1); else { face(y0, Math.min(y1, g.floorY[nk])); if (!nr || !nr.outdoor) face(g.ceilY[nk], y1); }
+        }
+        continue;
+      }
       // Boden
       if (!stairCells.has(k)) {
-        const [su, sv] = uvs(room.floor);
+        const [su, sv] = uvs(room.floor), wet = room.outdoor ? (rain ? 1 : 0.45) : room.wet ? 0.75 : 0;
         const h00 = cellH(i, j, 0, 0), h01 = cellH(i, j, 0, 1), h11 = cellH(i, j, 1, 1), h10 = cellH(i, j, 1, 0);
         batch.quad(room.floor, [[i, h00, j], [i, h01, j + 1], [i + 1, h11, j + 1], [i + 1, h10, j]], [0, 1, 0],
           [[i / su, -j / sv], [i / su, -(j + 1) / sv], [(i + 1) / su, -(j + 1) / sv], [(i + 1) / su, -j / sv]],
-          [aoCorner(i, j), aoCorner(i, j + 1), aoCorner(i + 1, j + 1), aoCorner(i + 1, j)]);
+          [[aoCorner(i, j), 0, wet], [aoCorner(i, j + 1), 0, wet], [aoCorner(i + 1, j + 1), 0, wet], [aoCorner(i + 1, j), 0, wet]]);
       }
       // Decke
       if (!room.outdoor && !room.noCeil && room.ceil) {
@@ -163,12 +190,6 @@ export class Level {
           [aoCorner(i, j) * 0.9, aoCorner(i + 1, j) * 0.9, aoCorner(i + 1, j + 1) * 0.9, aoCorner(i, j + 1) * 0.9]);
       }
       // Wände / Stufen / Stürze zu den 4 Nachbarn
-      const dirs = [
-        [1, 0, [i + 1, j, i + 1, j + 1], [-1, 0, 0]],
-        [-1, 0, [i, j + 1, i, j], [1, 0, 0]],
-        [0, 1, [i + 1, j + 1, i, j + 1], [0, 0, -1]],
-        [0, -1, [i, j, i + 1, j], [0, 0, 1]],
-      ];
       for (const [dx, dy, e, n] of dirs) {
         const ni = i + dx, nj = j + dy;
         const [x0, z0, x1, z1] = e;
@@ -182,6 +203,7 @@ export class Level {
         }
         const nk = g.idx(ni, nj);
         const nroom = rooms[g.room[nk]] || room;
+        if (nroom.lift) continue;
         // Stufe: Nachbar höher
         const nh0 = cellH(ni, nj, x0 - ni, z0 - nj), nh1 = cellH(ni, nj, x1 - ni, z1 - nj);
         if (nh0 > yb0 + 0.02 || nh1 > yb1 + 0.02) {
@@ -526,70 +548,96 @@ export class Level {
     this.gridDirty = false;
   }
 
-  updateAmbient() {
-    const g = this.grid, W = g.w, H = g.h;
-    const acc = new Float32Array(W * H * 3);
-    const rooms = this.def.rooms;
+  // Umgebungslicht als Karte (2 Punkte je Meter): Direktanteil jeder brennenden Leuchte, danach mehrere Streuungen,
+  // sodass Licht durch offene Türen und um Ecken in dunkle Räume läuft. Im Spiel in Häppchen gerechnet (kein Ruckeln).
+  updateAmbient() { const j = this._ambSteps(); while (!j.next().done); this._ambJob = null; }
+  *_ambSteps() {
+    const g = this.grid, W = g.w, H = g.h, N = AMB, w2 = W * N, h2 = H * N, rooms = this.def.rooms;
+    const open = this._ambOpen || (this._ambOpen = new Uint8Array(W * H));
+    const D = new Float32Array(w2 * h2 * 3);
     for (let k = 0; k < W * H; k++) {
-      const r = g.room[k];
-      if (r < 0 || !(g.f[k] & F.FLOOR) || (g.f[k] & F.SOLID)) continue;
-      const room = rooms[r];
-      if (room.ambient) {
-        const c = new THREE.Color(room.tint || 0x8090b0);
-        acc[k * 3] += c.r * room.ambient; acc[k * 3 + 1] += c.g * room.ambient; acc[k * 3 + 2] += c.b * room.ambient;
+      const f = g.f[k]; open[k] = (f & F.FLOOR) && !(f & F.SOLID) ? ((f & F.DOORSHUT) ? 2 : 1) : 0;
+      const room = open[k] && rooms[g.room[k]];
+      if (room && room.ambient) {
+        const c = AMB_C.set(room.tint || 0x8090b0), i0 = (k % W) * N, j0 = ((k / W) | 0) * N;
+        for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const q = ((j0 + b) * w2 + i0 + a) * 3; D[q] += c.r * room.ambient; D[q + 1] += c.g * room.ambient; D[q + 2] += c.b * room.ambient; }
       }
     }
     for (const f of this.lights.fixtures) {
       if (!f.on || !this.lights.powered(f) || f.mode === 'off') continue;
-      let nominal = f.intensity * 0.012;
+      let nominal = f.intensity * 0.0125;
       if (f.mode === 'broken') nominal *= 0.12; else if (f.mode === 'flicker') nominal *= 0.8; else if (f.mode === 'rotate') nominal *= 0.35;
       else if (f.mode === 'motion') nominal *= f.motionTimer > 0 ? 1 : 0;
       if (nominal <= 0) continue;
-      const R = Math.ceil(f.range * 1.15);
-      const fx = Math.floor(f.x), fz = Math.floor(f.z);
-      for (let j = fz - R; j <= fz + R; j++) for (let i = fx - R; i <= fx + R; i++) {
-        if (i < 0 || j < 0 || i >= W || j >= H) continue;
-        const k = j * W + i;
-        if (!(g.f[k] & F.FLOOR) || (g.f[k] & F.SOLID)) continue;
-        const dx = i + 0.5 - f.x, dz = j + 0.5 - f.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > R * R) continue;
-        if (!g.losLight(f.x, f.z, i + 0.5, j + 0.5)) continue;
-        const a = nominal / (1 + d2 * 0.16);
-        acc[k * 3] += f.color.r * a; acc[k * 3 + 1] += f.color.g * a; acc[k * 3 + 2] += f.color.b * a;
+      const R = Math.ceil(f.range * 1.15), fx = Math.floor(f.x), fz = Math.floor(f.z);
+      for (let j = Math.max(0, fz - R); j <= Math.min(H - 1, fz + R); j++) for (let i = Math.max(0, fx - R); i <= Math.min(W - 1, fx + R); i++) {
+        if (!open[j * W + i]) continue;
+        const cx = i + 0.5 - f.x, cz = j + 0.5 - f.z;
+        if (cx * cx + cz * cz > R * R || !g.losLight(f.x, f.z, i + 0.5, j + 0.5)) continue;
+        for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+          const dx = i + (a + 0.5) / N - f.x, dz = j + (b + 0.5) / N - f.z, v = nominal / (1 + (dx * dx + dz * dz) * 0.16), q = ((j * N + b) * w2 + i * N + a) * 3;
+          D[q] += f.color.r * v; D[q + 1] += f.color.g * v; D[q + 2] += f.color.b * v;
+        }
       }
+      yield;
     }
-    // weichzeichnen (3x3), Wände zählen als dunkel
-    const out = this.ambData;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      let r = 0, gg = 0, b = 0, n = 0;
-      const k0 = j * W + i;
-      const isFloor = (g.f[k0] & F.FLOOR) && !(g.f[k0] & F.SOLID);
-      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const x = i + ox, y = j + oy;
-        if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const k = y * W + x;
-        const wgt = ox === 0 && oy === 0 ? 4 : 1;
-        // nur benachbarte Zellen mit Sichtverbindung mitteln (kein Durchsickern durch Wände)
-        if (!((g.f[k] & F.FLOOR) && !(g.f[k] & F.SOLID))) { n += wgt * 0.5; continue; }
-        r += acc[k * 3] * wgt; gg += acc[k * 3 + 1] * wgt; b += acc[k * 3 + 2] * wgt; n += wgt;
+    // Streuung: offene Nachbarn geben Licht weiter, Wände werfen einen Teil zurück, geschlossene Türen sperren
+    const list = this._ambList || (this._ambList = []); list.length = 0;
+    for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) if (open[((j / N) | 0) * W + ((i / N) | 0)] === 1) list.push(j * w2 + i);
+    const nb = [-1, 1, -w2, w2], ok = new Uint8Array(w2 * h2); for (const k of list) ok[k] = 1;
+    let X = D.slice(), Y = new Float32Array(D.length);
+    for (let it = 0; it < 14; it++) {
+      for (let n = 0; n < list.length; n++) {
+        const k = list[n]; let r = 0, gg = 0, b = 0;
+        for (let d = 0; d < 4; d++) { const q = k + nb[d]; if (ok[q]) { r += X[q * 3]; gg += X[q * 3 + 1]; b += X[q * 3 + 2]; } else { r += X[k * 3] * 0.55; gg += X[k * 3 + 1] * 0.55; b += X[k * 3 + 2] * 0.55; } }
+        Y[k * 3] = D[k * 3] * 0.42 + r * 0.212; Y[k * 3 + 1] = D[k * 3 + 1] * 0.42 + gg * 0.212; Y[k * 3 + 2] = D[k * 3 + 2] * 0.42 + b * 0.212;
       }
-      let vr = 0, vg = 0, vb = 0;
-      if (n > 0) { vr = r / n; vg = gg / n; vb = b / n; }
-      if (!isFloor) {
-        // Wandzellen: Mittelwert der Nachbarn, damit Wandoberflächen nicht schwarz abtasten
-        vr *= 0.8; vg *= 0.8; vb *= 0.8;
+      const t = X; X = Y; Y = t;
+      if (it % 2) yield;
+    }
+    // Türzellen und Wandränder aus den Nachbarn füllen (weiche Abtastung an Kanten), dann kodieren
+    const out = this.ambData, enc = (v) => Math.min(255, Math.sqrt(Math.max(0, v) / 1.2) * 255 + 0.5);
+    for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) {
+      const k = j * w2 + i; let r = X[k * 3], gg = X[k * 3 + 1], b = X[k * 3 + 2];
+      if (!ok[k]) {
+        r = gg = b = 0; let n = 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const x = i + ox, y = j + oy, q = y * w2 + x; if (x < 0 || y < 0 || x >= w2 || y >= h2 || !ok[q]) continue; r += X[q * 3]; gg += X[q * 3 + 1]; b += X[q * 3 + 2]; n++; }
+        if (n) { r /= n; gg /= n; b /= n; }
       }
-      const enc = (v) => Math.min(255, Math.sqrt(Math.max(0, v) / 1.2) * 255);
-      out[k0 * 4] = enc(vr); out[k0 * 4 + 1] = enc(vg); out[k0 * 4 + 2] = enc(vb); out[k0 * 4 + 3] = 255;
+      out[k * 4] = enc(r); out[k * 4 + 1] = enc(gg); out[k * 4 + 2] = enc(b); out[k * 4 + 3] = 255;
     }
     this.ambTex.needsUpdate = true;
-    this.ambDirty = false;
+  }
+
+  // Kontaktschatten: Grundrisse aller festen Möbel weichgezeichnet als Karte (8 Punkte je Meter). Boden und Wandfuß
+  // werden dort dunkler – ohne das scheinen Gegenstände zu schweben.
+  _buildOcclusion() {
+    const g = this.grid, N = 8, w = g.w * N, h = g.h * N; let A = new Float32Array(w * h);
+    for (const c of this.colliders) {
+      const k = Math.floor(c.cz) * g.w + Math.floor(c.cx), fy = g.inb(Math.floor(c.cx), Math.floor(c.cz)) ? g.floorY[k] : 0;
+      if (c.y0 - fy > 0.5 || c.y1 - fy < 0.12 || c.cos === undefined) continue;
+      const v = Math.min(1, 0.45 + (c.y1 - fy) * 0.5), r = Math.hypot(c.hx, c.hz) + 0.1;
+      for (let j = Math.max(0, Math.floor((c.cz - r) * N)); j <= Math.min(h - 1, (c.cz + r) * N); j++) for (let i = Math.max(0, Math.floor((c.cx - r) * N)); i <= Math.min(w - 1, (c.cx + r) * N); i++) {
+        const dx = (i + 0.5) / N - c.cx, dz = (j + 0.5) / N - c.cz;
+        if (Math.abs(dx * c.cos - dz * c.sin) <= c.hx + 0.04 && Math.abs(dx * c.sin + dz * c.cos) <= c.hz + 0.04) A[j * w + i] = Math.max(A[j * w + i], v);
+      }
+    }
+    let B = new Float32Array(w * h);
+    for (const R of [1, 2, 2]) {   // drei Kastenfilter ≈ weiche Glocke von gut 30 cm
+      const n = 2 * R + 1;
+      for (let j = 0; j < h; j++) { let s = 0; for (let i = -R; i < w; i++) { s += i + R < w ? A[j * w + i + R] : 0; if (i - R - 1 >= 0) s -= A[j * w + i - R - 1]; if (i >= 0) B[j * w + i] = s / n; } }
+      for (let i = 0; i < w; i++) { let s = 0; for (let j = -R; j < h; j++) { s += j + R < h ? B[(j + R) * w + i] : 0; if (j - R - 1 >= 0) s -= B[(j - R - 1) * w + i]; if (j >= 0) A[j * w + i] = s / n; } }
+    }
+    const d = new Uint8Array(w * h); for (let k = 0; k < d.length; k++) d[k] = Math.min(255, Math.max(0, A[k]) * 255);
+    const t = new THREE.DataTexture(d, w, h, THREE.RedFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    this.occTex = t; GRID_UNIFORMS.uOccTex.value = t;
   }
 
   // ---------------- Laufzeit ----------------
   update(dt, camPos) {
     this.time += dt;
+    for (const s of this.skylines) s.update(dt, this.time);
+    for (const fn of this.updaters) fn(dt, this.time);
     for (const d of this.doors) d.update(dt);
     this.lights.update(dt, camPos);
     if (this.shafts) this.shafts.update(dt, this.lights);
@@ -601,7 +649,8 @@ export class Level {
     }
     if (this.gridDirty) this.updateGridTex();
     this.ambTimer -= dt;
-    if (this.ambDirty && this.ambTimer <= 0) { this.updateAmbient(); this.ambTimer = 0.3; }
+    if (this.ambDirty && this.ambTimer <= 0 && !this._ambJob) { this.ambDirty = false; this._ambJob = this._ambSteps(); this.ambTimer = 0.3; }
+    if (this._ambJob) { const t = performance.now(); do { if (this._ambJob.next().done) { this._ambJob = null; break; } } while (performance.now() - t < 2.5); }
     // Fundstücke pulsieren
     for (const it of this.items) if (it.alive && it.glint) pulseGlint(it.glint, this.time);
     // dynamische Objekte (schwingende OP-Lampe etc.)
@@ -621,6 +670,6 @@ export class Level {
     scene.remove(this.root);
     this.lights.dispose();
     this.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
-    this.gridTex.dispose(); this.ambTex.dispose();
+    this.gridTex.dispose(); this.ambTex.dispose(); if (this.occTex) this.occTex.dispose();
   }
 }
