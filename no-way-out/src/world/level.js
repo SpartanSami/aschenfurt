@@ -213,13 +213,9 @@ export class Level {
           wallFace(nroom.edge || 'concrete_dark', x0, z0, x1, z1, yb0, yb1, Math.max(nh0, yb0), Math.max(nh1, yb1), n, yb0);
         }
         // Sturz: Nachbar hat niedrigere Decke
+        // (über Türen immer, auch wenn die Türzelle zum Freien zählt – sonst klafft dort ein Spalt bis zum Himmel)
         const ncy = g.ceilY[nk];
-        if (!room.outdoor && ncy < cy - 0.02 && !(nroom.outdoor)) {
-          wallFace(room.wall, x0, z0, x1, z1, ncy, ncy, cy, cy, n, fy);
-        } else if (room.outdoor && !nroom.outdoor && ncy < cy - 0.02) {
-          // Gebäudeöffnung von außen: Fassade über dem Eingang
-          wallFace(room.wall, x0, z0, x1, z1, ncy, ncy, cy, cy, n, fy);
-        }
+        if (ncy < cy - 0.02 && (!nroom.outdoor || (g.f[nk] & F.DOOR))) wallFace(room.wall, x0, z0, x1, z1, ncy, ncy, cy, cy, n, fy);
       }
       // Handlauf im Flur
       if (room.rail) {

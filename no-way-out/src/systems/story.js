@@ -221,6 +221,8 @@ export class StoryCtx {
     return z;
   }
   chase(ids) { for (const id of ids) { const z = this.zombie(id); if (z) z.forceChase(); } }
+  // Fast keine Munition mehr? Dann schicken Verfolgungsszenen weniger Gegner (nicht auf „Schwer“)
+  knapp(n = 10) { const w = this.g.weapon; return this.g.difficulty.id !== 'hard' && w.mag + w.reserve < n; }
   despawn(id) { const z = this.zombie(id); if (z) { z.despawn(); this.game.state.removed.add(id); } }
   wake(id, then = ZS.CHASE) {
     const z = this.zombie(id); if (!z) return;

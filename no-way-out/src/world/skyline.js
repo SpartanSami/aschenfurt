@@ -73,7 +73,7 @@ vec3 city(vec3 ro, vec3 rd, float t0){
       }
     }
     if (tm.x < tm.y) { t = tm.x; tm.x += td.x; cell.x += s.x; } else { t = tm.y; tm.y += td.y; cell.y += s.y; }
-    if (t > tg) break;
+    if (t > tg || ro.y + rd.y * t > uStreet + 80.0) break;   // Boden erreicht oder über allen Dächern: fertig
   }
   if (tg < tHit && tg > t0 && tg < 1e5) { tHit = tg; vec3 gp = ro + rd * tg; hit = gp.z > uRiver.x && gp.z < uRiver.y ? water(gp, rd, tg) : ground(gp, tg); }
   if (tHit < 1e5) { float f = 1.0 - exp(-tHit * 0.0052); vec3 hz = sky(normalize(vec3(rd.x, 0.02, rd.z))) * 0.9; col = mix(hit, hz, f); }

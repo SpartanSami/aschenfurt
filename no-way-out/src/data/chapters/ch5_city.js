@@ -9,7 +9,7 @@ export default {
   id: 'ch5', startFlag: 'c5_started', name: 'Die Stadt', tagline: 'Varnheim · 05:40 Uhr · Kontrollpunkt Nord',
   w: 64, h: 96,
   opts: { floor: 'asphalt', wall: 'facade1', ceil: null, height: 12 },
-  env: { fog: 0x141c2a, fogDensity: 0.028, hemi: 0.55, hemiSky: 0x6a7aa8, hemiGround: 0x141414, exposure: 1.2, tint: 0xe4ecff, reverb: [2.2, 3.0], reverbMix: 0.28, rain: true, noiseMul: 0.72, sleeve: 0x8fb0c4 },
+  env: { fog: 0x1a1b25, fogDensity: 0.024, hemi: 0.55, hemiSky: 0x707890, hemiGround: 0x141414, exposure: 1.2, tint: 0xe4ecff, reverb: [2.2, 3.0], reverbMix: 0.28, rain: true, noiseMul: 0.72, sleeve: 0x8fb0c4 },
 
   build(L) {
     const out = { outdoor: true, ambient: 0.2, tint: 0x7a8ac0, wet: true };
@@ -33,7 +33,7 @@ export default {
     L.room('Apotheke', 2, 30, 5, 7, { floor: 'h_tile_floor', wall: 'h_tile_wall', ceil: 'h_ceil', height: 3, ambient: 0 });
     L.door(7, 33, { id: 'd_pharma', open: true });
     // Kontrollpunkt + Brücke
-    L.room('Kontrollpunkt Nord', 14, 10, 34, 14, { ...out, floor: 'asphalt', wall: 'concrete_wall', height: 9 });
+    L.room('Kontrollpunkt Nord', 14, 10, 34, 14, { ...out, floor: 'asphalt', wall: 'concrete_wall', height: 9, wallH: 3.4 });
     L.door2(30, 9, { id: 'gate', kind: 'security', locked: true, lockedText: 'Tor – ohne Strom' });
     L.room('Alte Brücke', 24, 1, 14, 8, { ...out, floor: 'asphalt', wall: 'concrete', height: 12, wallH: 1.25, ambient: 0.05 });
     // Himmel und brennende Stadt; nördlich der Brücke der Fluss
@@ -99,7 +99,7 @@ export default {
     L.prop('car', 46.5, 33.5, { rot: 0.3, van: true, ambulance: true });
     L.prop('car', 12.2, 27.5, { rot: -0.6, burnt: true, fireRange: 10 });
     L.prop('car', 50.8, 42, { rot: 2.2, alarm: true, color: 0x8a1a1a });
-    L.prop('shopfront', 6.97, 33, { rot: PI / 2, text: 'APOTHEKE', w: 4, bg: '#1a6a2a' });
+    L.prop('shopfront', 8.02, 33, { rot: PI / 2, text: 'APOTHEKE', w: 4, bg: '#1a6a2a' });
     L.prop('body', 28, 41, { cloth: 'fabric_dark', rot: 0.4 }); L.prop('body', 35.5, 27.6, { cloth: 'soldier', rot: 2 });
     L.prop('barricade', 26, 25.2, { w: 2.4 }); L.prop('barricade', 36, 25.2, { w: 2.4 });
     // Apotheke
@@ -115,7 +115,12 @@ export default {
     L.prop('tent', 43.4, 11.8, { rot: PI });
     L.prop('generator', 27.5, 13.2, { id: 'gen5', prompt: 'Generator starten', hold: 2.0, rot: PI });
     L.prop('deadman', 35.8, 10.5, { id: 'deadman', prompt: 'Torsteuerung (Totmannschalter)', rot: 0 });
-    L.prop('gate_checkpoint', 29.6, 9.5, { w: 2.8 });
+    L.prop('gate_checkpoint', 29.6, 10.0, { w: 2.8 });
+    // Sperrmauer: Mauerkörper (von der Brücke aus zu sehen) und Stacheldraht auf der Krone
+    L.prop('barrier_wall', 22, 9.5, { w: 16 }); L.prop('barrier_wall', 40, 9.5, { w: 16 });
+    for (const [x, w] of [[18, 7.6], [26, 7.6], [36, 7.6], [44, 7.6]]) L.prop('razorwire', x, 9.6, { w, y: 3.5 });
+    for (const x of [13.6, 48.4]) for (const z of [13.6, 20.2]) L.prop('razorwire', x, z, { w: 6.6, y: 3.4, rot: PI / 2 });
+    L.prop('bridge_span', 31, 1, { len: 88, w: 14, y: 0 });
     for (const [x, z] of [[16, 21.2], [45.6, 21.2], [25.6, 10.6]]) L.prop('floodlight', x, z, { rot: x > 40 ? PI * 0.8 : x < 20 ? -PI * 0.8 : 0 });
     L.prop('body', 21.5, 19.5, { cloth: 'soldier', rot: 1.4 }); L.prop('body', 38.5, 13.8, { cloth: 'soldier', rot: 3 });
     L.prop('crate', 33.5, 15, { rot: 0.3 }); L.prop('crate', 25.5, 18.6, { rot: -0.2, s: 0.8 });

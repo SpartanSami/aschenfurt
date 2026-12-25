@@ -472,7 +472,7 @@ export default {
         // Überlauf Sektion C bricht auf
         const od = c.door('d_overflow'); if (od) { od.setLocked(false); od.open(null, { force: true, fast: true }); od.broken = true; }
         c.sound('door_slam', [62, 1.2, 56], { vol: 1 });
-        c.chase(['z_over0', 'z_over1', 'z_over2']);
+        c.chase(c.knapp() ? ['z_over0', 'z_over1'] : ['z_over0', 'z_over1', 'z_over2']);
         if (c.get('in_tunnel')) return;
         c.unlock('q3'); c.open('q3');
         await c.wait(5.5 * t);

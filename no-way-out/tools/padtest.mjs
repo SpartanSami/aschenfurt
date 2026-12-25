@@ -87,7 +87,7 @@ r = await ev(async () => { const g = NWO, foc = () => g.menu._padFocus; await __
 r = await ev(async () => { const g = NWO; await __tap('B'); await __tap('B'); g.noAutoPause = false; const m0 = g.mode; window.__on = false; const e = new Event('gamepaddisconnected'); Object.defineProperty(e, 'gamepad', { value: __pad }); window.dispatchEvent(e); return { m0, m1: g.mode, dev: g.input.device }; });
 ok('Controller abstecken pausiert das Spiel', r.m0 === 'play' && r.m1 === 'paused' && r.dev === 'kbm', JSON.stringify(r));
 // ---- Tastatur in den Menüs
-await pg.waitForTimeout(400); await pg.keyboard.press('Escape'); r = await ev(() => NWO.mode); ok('Esc setzt fort', r === 'play', r);
+await pg.waitForTimeout(400); await pg.keyboard.press('Escape'); await pg.waitForTimeout(600); r = await ev(() => { NWO.simulate(0.2); return NWO.mode; }); ok('Esc setzt fort (und pausiert nicht gleich wieder)', r === 'play', r);
 r = await ev(() => { navigator.getGamepads = () => { throw new DOMException('gesperrt', 'SecurityError'); }; NWO.input.padBlocked = false; NWO.simulate(0.2); return { b: NWO.input.padBlocked, m: NWO.mode }; }); ok('Gesperrte Controller-Abfrage stoppt das Spiel nicht', r.b && r.m === 'play', JSON.stringify(r));
 }
 console.log(errs.length ? 'Fehlermeldungen: ' + [...new Set(errs)].slice(0, 5).join(' | ') : 'keine Fehlermeldungen', `· ${bad} Fehler · ${((Date.now() - T0) / 1000).toFixed(0)} s`);

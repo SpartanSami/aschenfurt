@@ -129,11 +129,32 @@ await page.evaluate(() => {
       if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true); w.fire(gm.input); if (w.mag < m) A.shots++; A._gap = 0; }
       return true;
     }
-    A._react = 0; gm.input.keys.delete('KeyS');
+    A._react = 0; gm.input.keys.delete('KeyS'); gm.input.keys.delete('AimHold');
     if (!best && p.hp < 55 && !p.heal && gm.inventory && ['medkit', 'bandage'].some((k) => gm.inventory.count(k) > 0)) { gm.tap('KeyH'); return true; }
     return !!p.heal;
   };
-  A.wait = (s) => g().simulateAsync(s, 1 / 30, (gm) => { A.tick(); if (A.fight && gm.mode === 'play' && gm.player.mode === 'normal') A.defend(gm); });
+  // Ausweichen: Wer bedrängt ist und nicht mehr schießen kann, rennt in eine freie Richtung, statt stehen zu bleiben
+  A.evade = (gm) => {
+    const p = gm.player, G = gm.level.grid, foes = gm.zombies.filter((z) => z.alive && !z.dead && ['chase', 'attack', 'alert', 'search'].includes(z.state)).map((z) => [z.pos.x, z.pos.z]);
+    const dist = (x, z) => foes.reduce((m, f) => Math.min(m, Math.hypot(f[0] - x, f[1] - z)), 99), now = dist(p.pos.x, p.pos.z);
+    const dry = !gm.weapon.has || (gm.weapon.mag === 0 && gm.weapon.reserve === 0), n = foes.filter((f) => Math.hypot(f[0] - p.pos.x, f[1] - p.pos.z) < 5).length;
+    if (A._ev && (now > 8 || gm.time > A._ev.until)) { A._ev = null; gm.keyUp('KeyW'); gm.keyUp('ShiftLeft'); }
+    if (!A._ev && now < 4.5 && (dry || n >= 3 || p.hp < 35)) {
+      let b = null;
+      for (let k = 0; k < 24; k++) {
+        const a = Math.random() * 6.283, r = 6 + Math.random() * 9, x = p.pos.x + Math.sin(a) * r, z = p.pos.z + Math.cos(a) * r; if (!A.walkable(Math.floor(x), Math.floor(z))) continue;
+        const path = A.path(x, z); if (!path || path.length > r * 2) continue;
+        let c = Math.min(9, dist(x, z)); for (const q of path.slice(1, 8)) if (dist(q.x + 0.5, q.y + 0.5) < 1.6) c -= 3;
+        if (!b || c > b.c) b = { c, path };
+      }
+      if (b && b.c > 2) { A._ev = { path: b.path, i: 1, until: gm.time + 5 }; A.evades = (A.evades || 0) + 1; }
+    }
+    if (!A._ev) return false;
+    const e = A._ev, w = e.path[Math.min(e.i, e.path.length - 1)], dx = w.x + 0.5 - p.pos.x, dz = w.y + 0.5 - p.pos.z;
+    if (Math.hypot(dx, dz) < 0.4 && ++e.i >= e.path.length) { A._ev = null; gm.keyUp('KeyW'); gm.keyUp('ShiftLeft'); return false; }
+    gm.input.keys.delete('KeyS'); gm.input.keys.delete('AimHold'); p.yaw = Math.atan2(-dx, -dz); p.pitch = 0; gm.input.keys.add('KeyW'); gm.input.keys.add('ShiftLeft'); return true;
+  };
+  A.wait = (s) => g().simulateAsync(s, 1 / 30, (gm) => { A.tick(); if (A.fight && gm.mode === 'play' && gm.player.mode === 'normal') { if (!A.evade(gm)) A.defend(gm); } }).finally(() => { g().keyUp('KeyW'); g().keyUp('ShiftLeft'); });
   // Anvisieren wie ein Spieler: Blick auf den Punkt richten, dann muss die Zielsuche des Spiels genau dieses
   // Ziel liefern. So fallen Dinge auf, die ein Mensch gar nicht anwählen kann (zu weit, verdeckt, ausgenommen).
   A.aim = (pos) => {
@@ -197,6 +218,7 @@ async function runChapter(ch, first = true) {
   }
   const t1 = await page.evaluate(() => window.NWO.time || 0);
   console.log(`Spielzeit Autopilot ${ch}: ${((t1 - t0) / 60).toFixed(1)} min`);
+  console.log('Grafikspeicher: ' + await page.evaluate(() => { const i = window.NWO.renderer.r.info; return `${i.memory.geometries} Geometrien, ${i.memory.textures} Texturen, ${i.programs.length} Shader`; }));   // wächst das über die Kapitel, gibt ein Abschnitt etwas nicht frei
   if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse, ${AUTO.looted || 0} Fundstücke, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
   TIMES.push([ch, (t1 - t0) / 60]);
   return ok;

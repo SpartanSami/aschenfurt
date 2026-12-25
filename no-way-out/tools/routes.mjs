@@ -73,7 +73,7 @@ export const ROUTES = {
     S('Laborflur', go(30, 31.5)),
     S('Labor B Dokumente', "await AUTO.goto(41.5, 29.8); await AUTO.goto(41.5, 26.5); AUTO.interact('doc_eve'); return true;"),
     S('Zum Vorraum', "await AUTO.goto(41.5, 31.5); return await AUTO.goto(60.5, 29);"),
-    S('Mine entdeckt', "for (let i = 0; i < 26 && !NWO.state.done.has('c2_hall'); i++) await AUTO.wait(1); return NWO.state.done.has('c2_hall');"),
+    S('Mine entdeckt', "for (let i = 0; i < 40 && !NWO.state.done.has('c2_hall'); i++) { await AUTO.wait(1); if (i > 14) await new Promise((r) => setTimeout(r, 200)); } return NWO.state.done.has('c2_hall');"),
     S('Zellentrakt -> Elif', "await AUTO.goto(70, 31.5); return await AUTO.goto(79.5, 31.0);"),
     S('Elif-Szene', "await AUTO.wait(8); return NWO.zombies.find(z=>z.id==='z_elif').state;"),
     S('Zelle 017', "await AUTO.goto(75.5, 32.0); return await AUTO.goto(75.5, 35.8);"),

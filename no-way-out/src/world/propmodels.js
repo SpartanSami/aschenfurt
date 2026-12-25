@@ -3,7 +3,7 @@
 // dadurch bleiben Wege, Deckung und Rätsel exakt gleich. Fehlt ein Modell, erscheint die alte Zeichnung.
 import * as THREE from 'three';
 import { PROPS, rngFrom } from './props.js';
-import './props2.js'; import './props3.js'; import './props4.js';
+import './props2.js'; import './props3.js'; import './props4.js'; import './props5.js';
 import { colorMat, emissiveMat, screenMat, signMat, paintMat } from '../render/materials.js';
 import { hasModel } from '../render/models.js';
 import { curtainGeo, shroudGeo, sheetGeo } from './shapes.js';

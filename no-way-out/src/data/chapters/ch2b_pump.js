@@ -112,6 +112,8 @@ export default {
     L.item('bandage', 34.5, 25.23, { id: 'band_x1', h: 0.03 });
     L.item('ammo', 41.23, 22.5, { id: 'ammo_x2', h: 0.03, rounds: 10 });
     L.item('bandage', 61.5, 27.77, { id: 'band_x3', h: 0.03, notHard: true });
+    L.item('medkit', 38.4, 25.23, { id: 'mk_x4', h: 0.03, notHard: true });   // direkt vor dem Pumpwerk, dem schwersten Raum des Abschnitts
+    L.item('ammo', 41.25, 27.7, { id: 'ammo_x4', h: 0.03, rounds: 10, notHard: true });
 
     L.interact('power_lever', 59.2, 21.2, { prompt: 'Notstrom einschalten (gedrückt halten)', y: 1.2, radius: 1.3, mesh: 'panel', rot: 0, hold: 1.5, enabled: (g) => !g.state.flags.pump_power });
 
@@ -257,11 +259,11 @@ export default {
         await c.wait(0.8);
         await c.lines([{ s: 'mine', t: 'Sie kommen aus dem Wasser! Lauf!' }]);
         const t = g.difficulty.chaseTime;
-        for (const id of ['zd_1', 'zd_2', 'zp_w', 'zd_3', 'zd_4']) { const z = c.zombie(id); if (z) z.forceChase(); await c.wait(0.7 * t); }
+        const knapp = c.knapp(); for (const id of knapp ? ['zd_1', 'zd_2', 'zp_w'] : ['zd_1', 'zd_2', 'zp_w', 'zd_3', 'zd_4']) { const z = c.zombie(id); if (z) z.forceChase(); await c.wait(0.7 * t); }
         await c.wait(1.0 * t);
         c.unlock('schott'); c.open('schott');
         c.sound('slide_door', [42.9, 1.2, 11.5], { vol: 1 });
-        for (const id of ['zl_1', 'zl_2']) { const z = c.zombie(id); if (z) z.forceChase(); }
+        if (!knapp) for (const id of ['zl_1', 'zl_2']) { const z = c.zombie(id); if (z) z.forceChase(); }
       },
     },
     {
