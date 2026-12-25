@@ -139,7 +139,7 @@ export class Story {
     if (ln.v) {
       // Begleiter sprechen von dort, wo sie stehen; alles andere kommt aus Telefon, Funk oder Lautsprecher
       const n = (ln.s === 'mine' || ln.s === 'ilyas') && o.channel !== 'phone' && o.channel !== 'memo' ? game.npc(ln.s) : null, near = n && n.pos.distanceTo(game.player.pos) < 25 ? n : null;
-      h = await game.audio.playVoice(ln.v, { filter: o.channel === 'phone' || (ln.s === 'unknown' && o.channel !== 'pa') ? 'phone' : null, pos: ln.pos ? new THREE.Vector3(...ln.pos) : near ? near.mouth(tmpM) : null, reverbSend: o.channel === 'pa' ? 0.9 : 0.2 });
+      h = await game.audio.playVoice(ln.v, { filter: o.channel === 'phone' || (ln.s === 'unknown' && o.channel !== 'pa') ? 'phone' : null, pos: ln.pos ? (Array.isArray(ln.pos) ? new THREE.Vector3(...ln.pos) : ln.pos) : near ? near.mouth(tmpM) : null, reverbSend: o.channel === 'pa' ? 0.9 : 0.2 });
       if (h && near) game.audio.follow(h, () => near.mouth(tmpM), (v) => { near.voice = v; });
       if (h && h.duration) dur = Math.max(h.duration + 0.25, 1.0);
     }

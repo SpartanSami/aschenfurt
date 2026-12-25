@@ -18,28 +18,33 @@ no-way-out/
 ├─ index.html, style.css      Einstieg + Oberfläche
 ├─ NoWayOut.html              Einzeldatei-Version (Build)
 ├─ dist/game.js               gebündeltes Spiel (Build)
-├─ assets/audio/*.mp3         Sprachaufnahmen (Geräte-Stimmen)
+├─ assets/audio, sfx          Sprachaufnahmen, Geräusche und Musik (MP3)
+├─ assets/tex, models.bin     Foto-Oberflächen (WebP) und gepackte 3D-Modelle, Quellen in CREDITS.md
 ├─ src/
 │  ├─ main.js, game.js        Bootstrapping, Spielzustände, Hauptschleife, Checkpoints, Angriffe
 │  ├─ core/                   config (Schwierigkeit, Einstellungen), input, save, events, rng
 │  ├─ render/                 renderer (Post-FX, Farbgebung, dynamische Auflösung), materials (+Shader-Patch),
 │  │                          textures (prozedural), lighting (Licht-Pool, Flackern, Stromkreise),
-│  │                          fx (Partikel, Bildschirm), beam (Lichtkegel mit Schwebstaub)
+│  │                          fx (Partikel, Bildschirm), beam (Lichtkegel mit Schwebstaub),
+│  │                          photo/models (Texturen und Modelle laden), mirror (Bodenspiegelung), shafts
 │  ├─ world/                  grid (Raster, Sichtlinien, A*), leveldef (Level-DSL), level (Aufbau),
-│  │                          batcher (statisches Batching), door, physics, props/props2, items,
-│  │                          clutter (automatische Raumdetails als Instanz-Objekte)
-│  ├─ player/                 player (Bewegung, Ausdauer, Verstecken, Heilen …), hands (Viewmodel)
-│  ├─ ai/                     zombie (Zustandsmaschine), humanoid (Körper + Animation), noise, npc
-│  ├─ systems/                audio (Synthese, Musik, Stimmen), phone, photos, story, inventory,
+│  │                          batcher (statisches Batching), door, physics, props…props4, propmodels, items,
+│  │                          clutter/scatter (automatische Raumdetails, Kleinkram, Ratten),
+│  │                          lift (fahrende Aufzüge), heli, skyline (Stadtsilhouette)
+│  ├─ player/                 player (Bewegung, Ausdauer, Verstecken, Heilen …), weapon, fphands/hands (Hände)
+│  ├─ ai/                     zombie (Zustandsmaschine), boss (Koloss), anatomy (Körperformen), humanoid
+│  │                          (Figur + Animation), noise, npc
+│  ├─ systems/                audio (Synthese, Musik, Stimmen), samples (Aufnahmen), achievements, phone, photos, story, inventory,
 │  │                          automap (Karten-App), stats (Auswertung und Rang)
-│  ├─ ui/                     hud (Anzeigen), menu, docs (Dokumentenansicht), touch (Touch-Steuerung),
+│  ├─ ui/                     hud (Anzeigen), menu, docs (Dokumentenansicht), keypad (Codeschloss), touch,
 │  │                          phoneui (große Handy-Ansicht für Touch-Geräte)
 │  └─ data/
-│     ├─ chapters/            Level-Aufbau + Skripte: ch1, ch1b, ch2, ch2b, ch3, ch4, ch4b, ch5
+│     ├─ chapters/            Level-Aufbau + Skripte: ch1, ch1b, ch2, ch2b, ch2c, ch3, ch3b, ch4, ch4b, ch5
 │     │                       (die b-Dateien sind Teilabschnitte eines Kapitels, index.js legt die Reihenfolge fest)
 │     ├─ story/               documents, endings, voicemanifest (automatisch erzeugt)
 │     └─ zombietypes.js       datengetriebene Gegnertypen
-└─ tools/                     build, playtest (Autopilot), routes, map, views, shot, voicelines, genvoice
+└─ tools/                     build, playtest (Autopilot), routes, qa, safes (Tresore), padtest (Controller), map, views,
+                              photo/models (Texturen und Modelle aufbereiten), voicelines, genvoice, gensfx, credits
 ```
 
 ## Zentrale Systeme
@@ -62,6 +67,20 @@ no-way-out/
 ### Bild
 - Der Schluss-Shader übernimmt Farbgebung (kühle Schatten, warme Lichter, sanfte S-Kurve), leichte Farbsäume zum Bildrand, Verletzungs- und Treffereffekte, Vignette, Körnung und den Kameramodus.
 - **Dynamische Auflösung:** `renderer.adapt()` misst alle 2 s die Bildrate im laufenden Spiel. Unter 45 fps sinkt die interne Auflösung schrittweise bis 60 %, nach 6 s über 57 fps steigt sie wieder in 5-%-Schritten. Abschaltbar unter Einstellungen → Grafik.
+
+- **Umgebungsverdeckung und Leuchten:** Ab „Hoch“ rechnet ein GTAO-Durchgang die Kontaktschatten, ab „Mittel“ kommt Leuchten dazu. Der Leucht-Filter verwirft ungültige und extrem helle Bildpunkte, sonst könnte ein einziger Fehler das ganze Bild schwarz färben.
+- **Bodenspiegelung** (`render/mirror.js`): Ab „Hoch“ wird die Szene einmal in halber Auflösung gespiegelt gerendert, aber nur, wenn ein nasser oder glatter Boden im Blick ist. Rauheit und Pfützenmaske bestimmen, wie klar die Spiegelung ist.
+- **Bildqualität:** Niedrig, Mittel, Hoch (Standard am PC) und Ultra unterscheiden sich in Schattenauflösung, Lichtanzahl, Kantenglättung, Umgebungsverdeckung, Spiegelung und Dichte der Raumdetails.
+
+### Oberflächen und Modelle
+- `tools/photo.py` und `tools/models.mjs` bereiten freie Texturen und Modelle (Poly Haven, ambientCG, CC0) auf: verkleinern, als WebP packen, Netze vereinfachen, in `models.bin` zusammenfassen. Welt-Shader mischen Schmutz, Feuchtigkeit und Kantenabrieb nach Weltposition dazu, damit sich nichts sichtbar wiederholt.
+- Fassadenfenster haben einen eigenen Innenraum im Leuchtbild. Ein Shader schaltet je Fenster zufällig Licht, einzelne flackern wie ein Fernseher.
+
+### Figuren (`ai/anatomy.js`, `ai/humanoid.js`)
+Köpfe, Hände, Kleidung und Haare sind im Code geformte Flächen. Startwerte ab 100 ergeben weichere Gesichtszüge. Kittel und Weste sind eigene Hüllen über dem Oberkörper; ihre Dreiecke müssen nach außen zeigen, sonst werfen sie Schatten auf sich selbst (`tools/wind.mjs` prüft das). Beim Sprechen folgt der Unterkiefer dem Pegel der Sprachaufnahme.
+
+### Aufzüge und Gondel (`world/lift.js`)
+Pro Rasterzelle gibt es nur eine Bodenhöhe. Ein Lift verschiebt deshalb Boden, Kabine und alle Personen darin gemeinsam; die Türen je Etage sind normale Türen, die nur auf ihrer Höhe wirken. Das Hochhaus nutzt vier Geschosse übereinander an verschiedenen Rasterstellen.
 
 ### Raumdetails (`world/clutter.js`)
 Nach dem Levelaufbau läuft ein Verteiler über alle begehbaren Zellen. Er legt Schmutz- und Ölflecken, Pfützen (glatt, spiegeln Lichter), Papier, Zeitungen, Pappe, Flugblätter, Putzbrocken, Laub (draußen), Wasserlaufspuren an Wänden und heruntergeklappte Deckenplatten mit dunklem Loch darüber. Die Häufigkeit hängt vom Abschnitt ab (z. B. mehr Rost und Pfützen im Pumpwerk, Ölflecken in der Garage, kein Papier im Pumpwerk). Gegenstände und Schalter bekommen einen freien Rand, Türen, Rampen, Glas und Wasser bleiben frei. Jede Sorte ist ein `InstancedMesh`, das ergibt rund 10 zusätzliche Draw-Calls je Level. Alles ist reine Dekoration ohne Kollision.
@@ -100,9 +119,12 @@ Jeder aufnehmbare Gegenstand trägt einen kleinen, additiv gemischten Lichtpunkt
 Ein Snapshot je Checkpoint enthält Flags, erledigte Skripte, aufgenommene Gegenstände, Türzustände, Stromkreise, entfernte Gegner, Inventar, Gesundheit, Telefoninhalt, Begleiter und die aufgedeckte Karte (Bitfeld als Base64). Die **Statistik** des Durchgangs (Zeit, Tode, Schüsse, Treffer, Kopftreffer, Kills, Heilmittel) liegt getrennt daneben und wird bei Checkpoints und beim Tod gesichert, damit ein Tod sie nicht zurücksetzt. Beim Tod wird das Kapitel neu aufgebaut und der Snapshot angewendet. Zusätzlich gibt es je Kapitel einen Start-Snapshot für die Kapitelauswahl und Meta-Daten (freigeschaltete Kapitel, gesehene Enden).
 
 ### Audio
-Alle Effekte werden per DSP in JavaScript synthetisiert: Schritte je Untergrund, Türen, Glas, Zombie-Stimmen per Formantsynthese, Atem, Herzschlag, Alarme, Ambiente-Loops. Die Wiedergabe erfolgt räumlich (HRTF) mit Tiefpass, wenn eine Wand zwischen Quelle und Hörer liegt.
+Grundlage sind 148 aufgenommene Geräusche und Musikstücke (`systems/samples.js`). Fehlt eine Aufnahme oder ist sie noch nicht geladen, springt die Synthese in JavaScript ein (Schritte, Türen, Glas, Atem, Alarme). Die Wiedergabe erfolgt räumlich (HRTF) mit Tiefpass, wenn eine Wand zwischen Quelle und Hörer liegt. Stimmen der Begleiter hängen an der Figur und bleiben auch hinter einer Ecke verständlich.
 
 Die **dynamische Musik** hat drei Schichten (Drone, Spannungs-Cluster, Jagd-Ostinato mit Trommeln), dazu Stinger bei Entdeckung, Herzschlag im Versteck und ein langsames Abklingen nach der Flucht.
+
+### Controller (`core/input.js`)
+Der Xbox-Controller läuft über die Gamepad-API. Jede Aktion hat eine frei belegbare Taste, Menüs und Dialoge haben eine eigene Fokus-Steuerung. Runde Totzone, einstellbare Empfindlichkeit, Vibration und eine abschaltbare Zielhilfe. Die Anzeige wechselt automatisch zwischen Tasten- und Knopfsymbolen, je nachdem, was zuletzt benutzt wurde.
 
 ### Leistung
 Statisches Batching nach Material und Chunk, ein fester Licht-Pool, Schatten nur für die Taschenlampe, gecachte Texturen und drei Qualitätsstufen (Pixelratio, Schattenauflösung, Lichtanzahl, Grid-Schatten, MSAA, Bloom, Dichte der Raumdetails). Dazu kommen die dynamische Auflösung und ein Animations-LOD: Zombies weiter als 24 m von der Kamera werden nur in jedem dritten Bild animiert (mit aufsummierter Zeit, damit nichts ruckelt). Laufzeit-Decals (Einschusslöcher, Blut) sind auf 60 begrenzt, die ältesten verschwinden.

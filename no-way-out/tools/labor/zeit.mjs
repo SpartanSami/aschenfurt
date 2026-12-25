@@ -1,0 +1,12 @@
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const root = '/home/user/aschenfurt/no-way-out', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const srv = http.createServer((q, r) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(0);
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const pg = await b.newPage({ viewport: { width: 320, height: 180 } });
+await pg.addInitScript((q) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q })), process.env.Q || 'medium');
+await pg.goto(`http://localhost:${srv.address().port}/index.html?debug`); await pg.waitForFunction(() => window.NWO);
+const cdp = await pg.context().newCDPSession(pg); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+const t0 = Date.now(); await cdp.send('Profiler.start'); await pg.evaluate((c) => { window.NWO.startChapter(c); }, process.argv[2] || 'ch1'); await pg.waitForFunction(() => window.NWO.mode === 'play', null, { timeout: 90000 }); const t1 = Date.now();
+const { profile } = await cdp.send('Profiler.stop'); const dt = profile.timeDeltas, self = new Map(), byId = new Map(profile.nodes.map((n) => [n.id, n]));
+profile.samples.forEach((s, i) => { const n = byId.get(s), k = n.callFrame.functionName + ':' + n.callFrame.lineNumber; self.set(k, (self.get(k) || 0) + dt[i] / 1000); });
+console.log('Laden gesamt', t1 - t0, 'ms'); console.log([...self].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => `${v.toFixed(0).padStart(6)} ms ${k}`).join('\n')); await b.close(); srv.close();
