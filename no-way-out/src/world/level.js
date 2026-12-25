@@ -6,6 +6,8 @@ import { Batcher } from './batcher.js';
 import { PROPS, PropCtx, boxGeo } from './props.js';
 import './props2.js';
 import './props3.js';
+import './propmodels.js';
+import { Vision } from './vision.js';
 import { buildClutter } from './clutter.js';
 import { LightShafts } from '../render/shafts.js';
 import { getMat, colorMat, emissiveMat, decalMat, signMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
@@ -35,6 +37,7 @@ const LIGHT_KINDS = {
   green: { color: 0x3cff8a, intensity: 1.2, range: 3, mesh: 'none' },
 };
 
+const THEMES = { ch1: 'hospital', ch1b: 'hospital', ch2: 'lab', ch2b: 'tunnel', ch2c: 'lab', ch3: 'garage', ch3b: 'home', ch4: 'subway', ch4b: 'mall', ch5: 'street' };   // Ausstattung der Regale und Ecken
 const AMB = 2, AMB_C = new THREE.Color();   // Umgebungslicht-Karte: Punkte je Meter
 const SELF_Y = new Set(['oplamp', 'poster', 'exit_sign', 'label', 'tv', 'station_sign', 'cable_tray', 'pipe']);
 
@@ -111,6 +114,7 @@ export class Level {
     this.updateGridTex();
     this.updateAmbient();
     if (quality.surf) this._buildOcclusion(); else GRID_UNIFORMS.uOccTex.value = null;
+    this.vision = new Vision(this); this.lights.vision = this.vision;
   }
 
   // ---------------- Statische Geometrie ----------------
@@ -295,7 +299,7 @@ export class Level {
   _placeProp(batch, p) {
     const builder = PROPS[p.type];
     if (!builder) { console.warn('Unbekanntes Requisit', p.type); return; }
-    const c = new PropCtx(p.o);
+    const c = new PropCtx(p.o); c.theme = p.o.theme || THEMES[this.def.id] || 'hospital';
     builder(c, { ...p.o, x: p.x, z: p.z });
     // Requisiten, die ihre Höhe selbst setzen (Lampen, Schilder, Rohre …), stehen immer auf dem örtlichen Boden;
     // ihr o.y gilt relativ dazu. Bei allen anderen ist o.y eine absolute Höhe (z. B. Leiche auf einem Tisch).

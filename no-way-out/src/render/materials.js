@@ -433,6 +433,13 @@ export function colorMat(hex, rough = 0.5, metal = 0, extra = {}) {
   return m;
 }
 
+// Gemeinsames Material für viele kleine bunte Teile: Die Farbe steckt in den Eckpunkten (ein Zeichenaufruf statt vieler)
+const PAINTS = { matt: [0.78, 0], satin: [0.45, 0], gloss: [0.2, 0], metal: [0.35, 0.85], glass: [0.08, 0] }, paints = new Map();
+export function paintMat(kind = 'matt') {
+  let m = paints.get(kind); if (m) return m; const [r, k] = PAINTS[kind];
+  m = std({ color: 0xffffff, vertexColors: true, roughness: r, metalness: k, ...(kind === 'glass' ? { transparent: true, opacity: 0.45, depthWrite: false } : {}) }, wear(kind === 'glass' ? 0.3 : 0.75, kind === 'glass' ? 0.2 : 0.4), { NWO_PROP: '' });
+  m.name = 'paint:' + kind; paints.set(kind, m); return m;
+}
 export function emissiveMat(hex, intensity = 2, base = 0x111111) {
   const key = `e:${hex}:${intensity}:${base}`;
   if (lib.has(key)) return lib.get(key);

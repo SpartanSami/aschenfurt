@@ -1,10 +1,10 @@
-// Statisches Batching: sammelt Quads und Requisiten-Geometrie pro Material und 16x16-m-Chunk
+// Statisches Batching: sammelt Quads und Requisiten-Geometrie pro Material und 8x8-m-Block
 // und verschmilzt sie zu wenigen Draw-Calls (Frustum-Culling bleibt chunkweise wirksam).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getMat, trackSurface } from '../render/materials.js';
 
-const CHUNK = 16;
+const CHUNK = 8;
 
 export class Batcher {
   constructor() {
@@ -57,7 +57,7 @@ export class Batcher {
       parent.add(m); meshes.push(m);
     }
     for (const b of this.geos.values()) {
-      const list = b.list.map((g) => normalizeGeo(g));
+      const vc = !!(typeof b.mat === 'object' && b.mat.vertexColors), list = b.list.map((g) => normalizeGeo(g, vc));
       let merged = null;
       try { merged = mergeGeometries(list, false); } catch (e) { merged = null; }
       if (!merged) { console.warn('Merge fehlgeschlagen', b.mat); continue; }
@@ -91,17 +91,15 @@ function vcMat(name) {
   return m;
 }
 
-// Alle Geometrien auf gleiche Attribute bringen (position, normal, uv), nicht-indiziert
-function normalizeGeo(g) {
-  let ng = g.index ? g.toNonIndexed() : g;
-  if (ng !== g) g.dispose();
-  if (!ng.attributes.normal) ng.computeVertexNormals();
-  if (!ng.attributes.uv) {
-    const n = ng.attributes.position.count;
-    ng.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  }
-  for (const k of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(k)) ng.deleteAttribute(k);
-  ng.morphAttributes = {};
-  ng.clearGroups();
-  return ng;
+// Alle Geometrien auf gleiche Attribute bringen (position, normal, uv, ggf. Farbe), immer mit Index (spart Ecken)
+function normalizeGeo(g, vc = false) {
+  const n = g.attributes.position.count;
+  if (!g.index) g.setIndex([...Array(n).keys()]);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  if (vc && !g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(vc && k === 'color')) g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (!(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute || a.normalized) { const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } }
+  g.morphAttributes = {}; g.clearGroups();
+  return g;
 }

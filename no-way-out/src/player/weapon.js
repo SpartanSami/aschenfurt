@@ -61,12 +61,36 @@ export class Weapon {
     }
     this.aiming = usable && !p.sprinting && this.reloadT <= 0 && input.down('aim');
     this.aimT += ((this.aiming ? 1 : 0) - this.aimT) * Math.min(1, dt * 10);
+    this._assist(dt, input);
     if (!usable) return;
     if (input.pressed('reload')) this.startReload();
     if (input.pressed('fire')) {
       if (p.carry && !this._hint) { this._hint = true; g.hud.toast('Erst die Flasche werfen – die Hand ist belegt'); }
       this.fire(input);
     }
+  }
+
+  // Zielhilfe am Controller: Beim Anlegen dreht sich der Blick weich zum nächsten Zombie in Blickrichtung,
+  // und über einem Ziel wird das Umsehen zäher. Mit der Maus passiert nichts davon.
+  _assist(dt, input) {
+    const g = this.game, p = g.player;
+    p.padSlow = 1;
+    if (!this.aiming || input.device !== 'pad' || g.settings.padAssist === false) { this.snap = null; this._aimed = this.aiming; return; }
+    g.camera.getWorldPosition(tmpO); g.camera.getWorldDirection(tmpD);
+    if (!this._aimed) { const t = this._pick(tmpO, tmpD, 0.3, 15); this.snap = t && !t.zombie.def.protect ? { z: t.zombie, t: 0.26 } : null; }
+    this._aimed = true;
+    const s = this.snap;
+    if (s) {
+      s.t -= dt;
+      if (s.t <= 0 || !s.z.alive || input.rs.m > 0.5) this.snap = null;
+      else {
+        const dx = s.z.pos.x - tmpO.x, dz = s.z.pos.z - tmpO.z, k = Math.min(1, dt * 15);
+        let dy = Math.atan2(-dx, -dz) - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        p.yaw += dy * k; p.pitch += (Math.atan2(s.z.pos.y + 1.25 - tmpO.y, Math.hypot(dx, dz)) - p.pitch) * k;
+      }
+    }
+    const near = this._pick(tmpO, tmpD, 0.07, 18);
+    if (near && !near.zombie.def.protect) p.padSlow = 0.55;
   }
 
   startReload() {
@@ -96,7 +120,7 @@ export class Weapon {
     if (moving) spread += this.aimT > 0.6 ? 0.008 : 0.02;
     spread += p.injury * 0.012;
     // Zielhilfe für Gamepad und Touch: zum nächsten Zombie in einem schmalen Kegel
-    const assist = input.touchMode || !!input.pad;
+    const assist = input.device === 'touch' || (input.device === 'pad' && g.settings.padAssist !== false);
     // Geschützte Figuren (Elif): Liegt sie grob in der Schusslinie, schießt Sami nicht
     const prot = this._pick(tmpO, tmpD, 0.1, 25, true);
     const target = prot || this._pick(tmpO, tmpD, assist ? 0.12 : 0, 22);
@@ -122,6 +146,7 @@ export class Weapon {
     setTimeout(() => g.audio.play('casing', { vol: 0.35, pos: new THREE.Vector3(p.pos.x + 0.4, p.pos.y + 0.05, p.pos.z) }), 380);
     g.noise.emit(p.pos.x, p.pos.z, 28, 'gunshot');
     g.hands.shoot();
+    input.rumble(0.7, 0.9, 110, 0.9);
     // Treffer
     const hit = this._pick(tmpO, tmpD, 0, RANGE);
     const wh = this._rayHit(tmpO, tmpD, RANGE);

@@ -10,6 +10,7 @@ import { Renderer } from './render/renderer.js';
 import { setTextureQuality } from './render/textures.js';
 import { loadPhotos, setPhotoQuality, setEnvironment } from './render/photo.js';
 import { preparePhotoScales, setSurfaceQuality } from './render/materials.js';
+import { loadModels, modelsReady, setModelQuality } from './render/models.js';
 import { TouchControls } from './ui/touch.js';
 import { PhoneUI } from './ui/phoneui.js';
 import { FX } from './render/fx.js';
@@ -70,7 +71,7 @@ export class Game {
     setTextureQuality(IS_TOUCH ? Math.min(q.texSize, 256) : q.texSize, Math.min(8, this.renderer.r.capabilities.getMaxAnisotropy()));
     setPhotoQuality(IS_TOUCH && this.settings.quality !== 'high' ? 512 : q.photo, IS_TOUCH || !q.surf ? 256 : 512, Math.min(IS_TOUCH ? 4 : 8, this.renderer.r.capabilities.getMaxAnisotropy()));
     setSurfaceQuality(q.surf);
-    loadPhotos();   // läuft im Menü schon im Hintergrund
+    this._modelQuality(q); loadPhotos(); loadModels();   // läuft im Menü schon im Hintergrund
     // Grafikkontext verloren (z. B. iPad im Hintergrund unter Speicherdruck): nach der Wiederherstellung neu laden,
     // der Spielstand liegt am letzten Checkpoint.
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; });
@@ -130,6 +131,7 @@ export class Game {
     this.qte = null;
     this.rng = new RNG(99);
     this.debug = /[?&]debug/.test(location.search);
+    this.renderer.r.debug.checkShaderErrors = this.debug;   // die Prüfung kostet beim Laden sonst mehrere Sekunden
     this.godMode = false;
     this.renderer.onResize = (w, h) => { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.hands.resize(w, h); this.secCam.aspect = w / h; this.secCam.updateProjectionMatrix(); };
     this.renderer.resize();
@@ -145,6 +147,17 @@ export class Game {
     };
     this.audio.occlusionFn = (pos) => this.level ? !this.level.grid.losLight(this.camera.position.x, this.camera.position.z, pos.x, pos.z) : false;
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && !this.noAutoPause) this.pause(); });
+    // Gerätewechsel (Maus/Tastatur ↔ Controller): Hinweise umschalten, Mauszeiger ausblenden
+    const devClass = (d) => { const c = document.body.classList; c.toggle('dev-pad', d === 'pad'); c.toggle('dev-kbm', d !== 'pad'); };
+    devClass('kbm');
+    this.input.onDevice = (d) => { devClass(d); this.phone.dirty = true; };
+    this.input.onPad = (on, name, was) => {
+      if (on) this.hud.toast(name + ' verbunden');
+      else if (was && this.mode === 'play' && !this.noAutoPause) { this.pause(); this.hud.toast('Controller getrennt'); }
+      this.menu.padChanged();
+    };
+    // Auch ein Knopfdruck am Controller schaltet den Ton frei (sofern der Browser das erlaubt)
+    this.input.onPadButton = () => { if (!this.audio.ready) this.audio.init(); this.audio.unlock(); };
     window.NWO = this;
     this.last = performance.now();
     this._loop = this._loop.bind(this);
@@ -166,10 +179,11 @@ export class Game {
     document.body.classList.toggle('center-dot', !!this.settings.centerDot);
     if (this.level) this.level.lights.calm = !!this.settings.calmLights;
   }
+  _modelQuality(q) { const low = !q.surf || (IS_TOUCH && this.settings.quality !== 'high'); setModelQuality(low ? 1 : 0, low || IS_TOUCH ? 256 : 512); }
   setQuality(name) {
     this.settings.quality = name;
     const q = QUALITY[name];
-    this.renderer.setQuality(name); setSurfaceQuality(q.surf); this.bounce.visible = !!q.surf;
+    this.renderer.setQuality(name); setSurfaceQuality(q.surf); this._modelQuality(q); this.bounce.visible = !!q.surf;
     this.flash.shadow.mapSize.set(q.shadow, q.shadow);
     if (this.flash.shadow.map) { this.flash.shadow.map.dispose(); this.flash.shadow.map = null; }
     saveSettings(this.settings);
@@ -238,7 +252,7 @@ export class Game {
     this.input.requestLock();
     await new Promise((r) => setTimeout(r, 30));
     // Foto-Oberflächen abwarten; dauert es zu lange, geht es mit den gerechneten Texturen weiter
-    await Promise.race([loadPhotos(), new Promise((r) => setTimeout(r, 30000))]);
+    await Promise.race([Promise.all([loadPhotos(), loadModels()]), new Promise((r) => setTimeout(r, 30000))]);
     preparePhotoScales();
     this._teardown();
     const chapter = CHAPTERS[id];
@@ -251,6 +265,7 @@ export class Game {
     const level = new Level(this, chapter, def);
     this.level = level;
     level.build(this.scene, this.renderer.quality);
+    await Promise.race([modelsReady(), new Promise((r) => setTimeout(r, 20000))]);   // Bilder der benutzten Modelle
     this.automap.reset(level, snap && snap.map);
     // Welt-Zustand anwenden
     for (const d of level.doors) {
@@ -530,7 +545,7 @@ export class Game {
       this.hud.pickup(info.name); this.hud.showStatus();
       if (kind === 'blade' && !this.state.flags.blade_hint) {
         this.state.flags.blade_hint = true;
-        this.hud.toast(this.input.touchMode ? 'Von hinten anschleichen und <kbd>Erledigen</kbd> – oder zustechen, wenn dich einer packt. Jede Klinge hält einmal.' : `Von hinten anschleichen und <kbd>${this.input.label('interact')}</kbd> – oder mit <kbd>${this.input.label('fire')}</kbd> zustechen, wenn dich einer packt. Jede Klinge hält einmal.`, 8);
+        this.hud.toast(this.input.touchMode ? 'Von hinten anschleichen und <kbd>Erledigen</kbd> – oder zustechen, wenn dich einer packt. Jede Klinge hält einmal.' : `Von hinten anschleichen und ${this.input.key('interact')} – oder mit ${this.input.key('fire')} zustechen, wenn dich einer packt. Jede Klinge hält einmal.`, 8);
       }
     } else if (kind === 'key') {
       this.inventory.add(it.type, it.keyId || it.id, it.name || info.name);
@@ -557,7 +572,7 @@ export class Game {
       this.state.flags['has:glock'] = true;
       this.hud.pickup('Glock 17 · ' + this.weapon.mag + ' + ' + this.weapon.reserve + ' Schuss');
       if (this.input.touchMode) this.hud.toast('Links <kbd>Zielen</kbd> antippen – dann wird der große Knopf zu <kbd>Schießen</kbd>. Schüsse sind laut.', 8);
-      else this.hud.toast(`<kbd>${this.input.label('aim')}</kbd> Zielen · <kbd>${this.input.label('fire')}</kbd> Schießen · <kbd>${this.input.label('reload')}</kbd> Nachladen — Schüsse sind laut`, 6);
+      else this.hud.toast(`${this.input.key('aim')} Zielen · ${this.input.key('fire')} Schießen · ${this.input.key('reload')} Nachladen — Schüsse sind laut`, 6);
       this.hud.showAmmo();
     } else if (kind === 'ammo') {
       const n = Math.max(2, Math.round((it.rounds || 12) * (this.difficulty.ammoMul || 1)));
@@ -706,7 +721,7 @@ export class Game {
     this._endQTE();
     this.phone.close();
     this.mode = 'dead';
-    this.deathT = 0;
+    this.deathT = 0; this.input.rumble(1, 1, 650);
     this.stats.deaths++; this.save.saveStats(this.stats);
     this.audio.music.setForced(0);
     this.audio.play('sting', { vol: 0.6, rate: 0.6 });
@@ -729,7 +744,7 @@ export class Game {
     this.secCam.position.set(c.x, c.y ?? 2.7, c.z);
     this.secCam.lookAt(c.tx, c.ty ?? 0.8, c.tz);
     const note = c.note ? `<div class="camnote">${c.note}</div>` : '';
-    this.hud.camOverlay(`<b>● REC</b> ${c.label}${note}<br><small>[${this.input.label('left')}]/[${this.input.label('right')}] Kamera wechseln · [${this.input.label('interact')}] beenden</small>`);
+    this.hud.camOverlay(`<b>● REC</b> ${c.label}${note}<br><small>${this.input.either(`${this.input.key('left')}${this.input.key('right')}`, `${this.input.key('left')} ◀ ▶`)} Kamera wechseln · ${this.input.key('interact')} beenden</small>`);
     if (c.note) this.audio.play('glitch', { vol: 0.35 });
     if (c.onView) c.onView(this.story.ctx);
   }
@@ -737,8 +752,8 @@ export class Game {
     const v = this.camView, inp = this.input;
     if (inp.pressed('left')) { v.i = (v.i + v.list.length - 1) % v.list.length; this._setCam(); this.audio.play('glitch', { vol: 0.3 }); }
     if (inp.pressed('right')) { v.i = (v.i + 1) % v.list.length; this._setCam(); this.audio.play('glitch', { vol: 0.3 }); }
-    if (inp.pressed('interact') || inp.pressed('phone')) {
-      inp.consume('interact');
+    if (inp.pressed('interact') || inp.pressed('phone') || inp.padPressed('crouch')) {
+      inp.consume('interact'); inp.consume('phone'); inp.consume('crouch');
       this.fx.camMode = false; this.hud.camOverlay(null);
       this.player.mode = 'normal';
       const r = v.res; this.camView = null; if (r) r();
@@ -783,7 +798,7 @@ export class Game {
     if (dt > 0.1) dt = 0.1;
     if (dt <= 0) dt = 0.001;
     this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
-    this.input.beginFrame();
+    this.input.beginFrame(dt);
     try { this.update(dt); } catch (e) { console.error(e); if (this.debug) this.hud.toast('Fehler: ' + e.message); }
     this.render(dt);
     // nur im laufenden Spiel nachregeln (Ladepausen und Menüs verfälschen die Bildrate)
@@ -797,10 +812,12 @@ export class Game {
     const inp = this.input;
     if (this.debug) this._debugKeys();
     this.input.dragLook = this.mode === 'play';
+    // Womit der linke Stick und das Steuerkreuz gerade bedienen: Menü/Dialog, Handy oder Laufen
+    inp.padUI = this.mode !== 'play' || this.modal || this.camView || this.qte ? 'all' : this.phone.isOpen() ? 'dpad' : null;
     if (this.mode === 'play') {
       this.time += dt;
       this.stats.time += dt;
-      if (this.docs.isOpen()) { this.docs.update(inp); }
+      if (this.docs.isOpen()) { this.docs.update(inp, dt); }
       else if (this.modal === 'keypad') this.keypad.update(dt, inp);
       else if (this.modal === 'choice') {
         // Welt pausiert; Auswahl per Tastatur/Gamepad
@@ -808,7 +825,7 @@ export class Game {
         if (cs) {
           if (inp.pressed('forward')) cs.move(-1);
           if (inp.pressed('back')) cs.move(1);
-          if (inp.pressed('interact') || inp.rawPressed('Enter')) { this.hud.choiceState = null; cs.confirm(); }
+          if (inp.pressed('interact') || inp.rawPressed('Enter')) { inp.consume('interact'); this.hud.choiceState = null; cs.confirm(); }
         }
       }
       else if (inp.pressed('pause') && !this.camView && !this.qte) { this._allowUnlock = true; this.input.exitLock(); this.pause(); }
@@ -837,12 +854,12 @@ export class Game {
       // Menü- und Abspannmusik (alle 0,5 s nachregeln, bis die Aufnahme geladen ist)
       if (this.audio.ready && this.audio.music && (this._menuMusT = (this._menuMusT || 0) - dt) <= 0) { this._menuMusT = 0.5; this.audio.music.menu(true); }
       this.fx.update && this.level && this.fx.update(dt);
-      if (this.mode === 'ending' && this.menu._endingNext && inp.padPressed('interact')) this.menu._endingNext();
+      if (this.mode === 'ending' && this.menu._endingNext && inp.padPressed('interact')) { inp.consume('interact'); this.menu._endingNext(); }
     } else if (this.mode === 'paused') {
-      if (inp.padPressed('pause')) this.resume();
+      if (inp.padPressed('pause')) { inp.consume('pause'); this.resume(); }
     }
     // Gamepad-Navigation in Menüs (Hauptmenü, Pause, Tod, Einstellungen, Abspann)
-    if (this.mode !== 'play' && this.mode !== 'loading') this.menu.padNav(inp);
+    if (this.mode !== 'play' && this.mode !== 'loading') this.menu.padNav(inp, dt);
     // Audio-Hörer
     if (this.audio.ready) {
       const fwd = new THREE.Vector3(); (this.camView ? this.camera : this.camera).getWorldDirection(fwd);
@@ -890,9 +907,17 @@ export class Game {
     const right = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
     fl.position.copy(this.camera.position).addScaledVector(right, -0.16).add(new THREE.Vector3(0, -0.18, 0)).addScaledVector(camDir, 0.15);
     fl.target.position.copy(fl.position).addScaledVector(this.flashDir, 10);
-    fl.intensity = p.flashlight && p.mode !== 'hidden' ? 26 : (p.flashlight && p.mode === 'hidden' ? 8 : 0);
     fl.visible = p.flashlight;
-    const bt = this.beam._length(fl.position, this.flashDir); this.bounceT += (bt - this.bounceT) * Math.min(1, dt * 10);
+    let bt = this.beam._length(fl.position, this.flashDir);
+    // Das Auge passt sich an: Steht etwas dicht vor der Lampe (Wand, Zombie, Begleiter), blendet sie nicht mehr aus
+    if (p.flashlight) for (const z of [...this.zombies, ...this.npcs]) {
+      const dx = z.pos.x - fl.position.x, dz = z.pos.z - fl.position.z, d = Math.hypot(dx, dz);
+      if (d < bt && d > 0.05 && (dx * this.flashDir.x + dz * this.flashDir.z) / d > 0.9) bt = d;
+    }
+    const near = Math.min(1, Math.max(0, (bt - 0.5) / 4.2)), k = 0.3 + 0.7 * near * (2 - near);
+    this._flK = (this._flK ?? k) + (k - (this._flK ?? k)) * Math.min(1, dt * 6);
+    fl.intensity = p.flashlight ? (p.mode !== 'hidden' ? 26 * this._flK : 8) : 0;
+    this.bounceT += (bt - this.bounceT) * Math.min(1, dt * 10);
     this.bounce.position.copy(fl.position).addScaledVector(this.flashDir, Math.max(0.3, this.bounceT - 0.35 - this.bounceT * 0.22));
     this.bounce.intensity = fl.intensity * 0.085 / (1 + this.bounceT * 0.1);
     this.beam.update(dt, this.camera, fl, this.flashDir, p.flashlight && p.mode !== 'hidden' && !camMode, this.canvas.height);
@@ -907,6 +932,7 @@ export class Game {
     }
     const cam = this.camView ? this.secCam : this.camera;
     const vm = this.camView || this.mode === 'dead' ? null : this.hands.scene;
+    this.level.vision.update(dt, cam.position, this.scene.fog ? this.scene.fog.density : 0.03, [...this.zombies, ...this.npcs]);
     this.renderer.render(this.scene, cam, vm, this.hands.camera, dt);
   }
 
@@ -914,7 +940,7 @@ export class Game {
   simulate(seconds, step = 1 / 30, each = null) {
     const n = Math.ceil(seconds / step);
     for (let i = 0; i < n; i++) {
-      this.input.beginFrame();
+      this.input.beginFrame(step);
       if (each) { const r = each(this, i * step); if (r === 'stop') { this.input.endFrame(); return i * step; } }
       this.update(step);
       this.input.endFrame();
@@ -961,7 +987,7 @@ export class Game {
     try {
     for (let i = 0; i < n; i++) {
       if (i % 6 === 0) await new Promise((r) => setTimeout(r, 0)); // Netz/Audio-Promises (Makrotasks) zulassen
-      this.input.beginFrame();
+      this.input.beginFrame(step);
       if (each) { const r = each(this, i * step); if (r === 'stop') { this.input.endFrame(); return i * step; } }
       this.update(step);
       this.input.endFrame();

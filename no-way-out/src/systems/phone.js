@@ -4,6 +4,7 @@
 import { HEALTH_STATES } from '../player/player.js';
 import { DOCS } from '../data/story/documents.js';
 import { drawPhoto } from './photos.js';
+import { IS_TOUCH } from '../core/config.js';
 
 const W = 360, H = 740;
 export const APPS = [
@@ -21,8 +22,10 @@ export class Phone {
   constructor(game) {
     this.game = game;
     this.canvas = document.createElement('canvas');
-    this.canvas.width = W; this.canvas.height = H;
-    this.ctx = this.canvas.getContext('2d');
+    // Auf dem PC doppelt so fein gezeichnet (auf Touch-Geräten gibt es die große Handy-Ansicht)
+    const k = IS_TOUCH ? 1 : 2;
+    this.canvas.width = W * k; this.canvas.height = H * k;
+    this.ctx = this.canvas.getContext('2d'); this.ctx.scale(k, k);
     this.open = false;
     this.app = 'home'; this.sel = 0; this.scroll = 0; this.threadId = null; this.photoId = null; this.notesTab = 0;
     this.inCall = null; this.incoming = null;
@@ -64,7 +67,7 @@ export class Phone {
   receive(id, name, text, o = {}) {
     this.addMessage(id, name, text, o);
     if (o.photo && !this.data.photos.find((p) => p.id === o.photo)) this.data.photos.unshift({ id: o.photo, title: o.photoTitle || 'Empfangenes Bild', time: this.clock });
-    this.game.audio.play('vibrate', { vol: 0.7, reverb: false });
+    this.game.audio.play('vibrate', { vol: 0.7, reverb: false }); this.game.input.rumble(0, 0.5, 260);
     this.game.audio.play('notify', { vol: 0.25, reverb: false, delay: 0.1 });
     this.game.hud.notify(name, text.length > 60 ? text.slice(0, 58) + '…' : text);
     this.game.noise.emit(this.game.player.pos.x, this.game.player.pos.z, 1.6, 'phone');
@@ -118,6 +121,12 @@ export class Phone {
   }
 
   // ---------- Bedienung ----------
+  _hints() {
+    const I = this.game.input, pad = I.device === 'pad', nav = pad ? 'Kreuz' : 'Pfeile/Mausrad', ok = pad ? I.label('interact') : 'Klick', back = pad ? I.label('crouch') : 'Rechtsklick';
+    if (this.app === 'home') return `${nav} wählen · ${ok} öffnen · ${I.label('phone')} schließen`;
+    if (this.app === 'map') return `${pad ? 'Kreuz ◀ ▶' : '← →'} zoomen · ${back} zurück`;
+    return `${nav} · ${ok} wählen · ${back} zurück`;
+  }
   openApp(id) {
     if (id === 'flashlight') { this.game.player.toggleFlashlight(); this.dirty = true; return; }
     this.app = id; this.sel = 0; this.scroll = 0; this.dirty = true;
@@ -135,16 +144,23 @@ export class Phone {
   update(dt, input) {
     if (this.incoming) {
       this.incoming.t += dt;
+      const rt = Math.floor(this.incoming.t / 1.3); if (rt !== this._rumT) { this._rumT = rt; input.rumble(0.1, 0.6, 480); }   // das Klingeln ist am Controller zu spüren
       if (input.pressed('interact') || input.pressed('phone')) { input.consume('interact'); input.consume('phone'); this.answer(); return; }
       if (this.incoming && this.incoming.t > this.incoming.timeout) this._miss();
     }
     if (this.inCall) { this.inCall.t += dt; if (Math.floor(this.inCall.t) !== this._lastSec) { this._lastSec = Math.floor(this.inCall.t); this.dirty = true; } }
     const pm = this.game.player.mode;
     if (input.pressed('phone') && pm !== 'grabbed' && pm !== 'dead' && pm !== 'vault' && !this.inCall) { input.consume('phone'); this.toggle(); }
+    // Karte direkt öffnen und wieder schließen (Taste M, Ansicht-Knopf am Controller)
+    if (input.pressed('map') && pm !== 'grabbed' && pm !== 'dead' && pm !== 'vault' && !this.inCall) {
+      input.consume('map');
+      if (this.open && this.app === 'map') this.close(); else if (this.open) this.openApp('map'); else this.show('map');
+    }
     if (!this.open) { if (this.dirty) this.draw(); return; }
-    // Navigation
-    const up = input.pressed('forward') || input.wheel < 0, down = input.pressed('back') || input.wheel > 0;
-    const left = input.pressed('left'), right = input.pressed('right');
+    // Navigation: Pfeiltasten, Mausrad oder Steuerkreuz. W/A/S/D und der linke Stick bewegen Sami weiter.
+    const up = input.navPressed('up'), down = input.navPressed('down');
+    const left = input.navPressed('left') || (input.padUI && input.padHit(4)), right = input.navPressed('right') || (input.padUI && input.padHit(5));
+    if (left || right) input.consume('flashlight'), input.consume('heal');
     const ok = input.pressed('interact') || input.rawPressed('Mouse0');
     const bk = input.rawPressed('Backspace') || input.rawPressed('Mouse2') || input.pressed('crouch');
     if (bk) { this.back(); }
@@ -218,8 +234,8 @@ export class Phone {
     else if (this.app === 'status') this._statusApp(c);
     else if (this.app === 'map') this._mapApp(c);
     if (this.open && this.app !== 'call') {
-      c.fillStyle = 'rgba(255,255,255,0.35)'; c.font = '13px sans-serif'; c.textAlign = 'center';
-      c.fillText(this.app === 'home' ? 'WASD wählen · E öffnen · Q schließen' : this.app === 'map' ? 'A/D zoomen · C/Rücktaste zurück' : 'W/S · E wählen · C/Rücktaste zurück', W / 2, H - 22);
+      c.fillStyle = 'rgba(255,255,255,0.62)'; c.font = '13px sans-serif'; c.textAlign = 'center';
+      c.fillText(this._hints(), W / 2, H - 22);
       c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(W / 2 - 55, H - 12, 110, 4);
     }
   }
@@ -358,7 +374,7 @@ export class Phone {
     c.textAlign = 'left';
     if (this.notesTab === 0) {
       c.fillStyle = '#e8ecf0'; c.font = '17px sans-serif'; this._wrap(c, this.data.objective || '—', 24, 170, W - 48, 24, 'left', 8);
-      c.fillStyle = '#6a7682'; c.font = '12px sans-serif'; c.fillText('A/D: Reiter wechseln', 24, H - 50);
+      c.fillStyle = '#6a7682'; c.font = '12px sans-serif'; c.fillText(this.game.input.device === 'pad' ? 'LB / RB: Reiter wechseln' : '← →: Reiter wechseln', 24, H - 50);
     } else if (this.notesTab === 1) {
       const docs = this.data.docs;
       if (!docs.length) { c.fillStyle = '#6a7682'; c.font = '15px sans-serif'; c.fillText('Noch keine Dokumente gefunden.', 24, 180); return; }
@@ -391,7 +407,7 @@ export class Phone {
     c.fillText(st === 'healthy' ? 'Keine nennenswerten Verletzungen.' : st === 'injured' ? 'Blutende Wunden. Langsamer, kürzer außer Atem.' : 'Kritisch. Ein weiterer Biss kann tödlich sein.', 24, 154);
     const rows = [['Verbände', inv.count('bandage')], ['Erste-Hilfe-Sets', inv.count('medkit')], ['Schmerzmittel', inv.count('pills')]];
     rows.forEach(([n, v], i) => { const y = 200 + i * 40; c.fillStyle = 'rgba(255,255,255,0.06)'; this._rr(c, 16, y, W - 32, 34, 8); c.fill(); c.fillStyle = '#e8ecf0'; c.font = '15px sans-serif'; c.fillText(n, 28, y + 23); c.textAlign = 'right'; c.fillText(String(v), W - 30, y + 23); c.textAlign = 'left'; });
-    c.fillStyle = '#9aa6b2'; c.font = '12px sans-serif'; c.fillText('[H] heilen – verbraucht das passende Heilmittel', 24, 340);
+    c.fillStyle = '#9aa6b2'; c.font = '12px sans-serif'; c.fillText('[' + this.game.input.label('heal') + '] heilen – verbraucht das passende Heilmittel', 24, 340);
     c.fillStyle = '#e8ecf0'; c.font = 'bold 15px sans-serif'; c.fillText('Gegenstände', 24, 386);
     const keys = [...inv.keys.values()];
     c.font = '14px sans-serif'; c.fillStyle = '#c8d0d8';

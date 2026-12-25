@@ -313,7 +313,7 @@ export class Zombie {
       case ZS.FALL: {
         this.speed = 0;
         const m2 = this.model;
-        if (this.stateT < dt * 1.5) { m2.setPose('lying'); m2.poseBlend = 0; game.audio.play('land', { pos: tmpV.set(this.pos.x, this.pos.y + 0.3, this.pos.z), vol: 0.7 }); game.noise.emit(this.pos.x, this.pos.z, 4, 'fall', { src: this }); }
+        if (this.stateT < dt * 1.5) { m2.setPose('prone'); m2.poseBlend = 0; game.audio.play('land', { pos: tmpV.set(this.pos.x, this.pos.y + 0.3, this.pos.z), vol: 0.7 }); game.noise.emit(this.pos.x, this.pos.z, 4, 'fall', { src: this }); }
         if (this.stateT < 0.45) m2.poseBlend = Math.min(1, this.stateT / 0.45);
         else if (this.stateT > 1.1) { this.afterGetup = ZS.CHASE; this.setState(ZS.GETUP); }
         break;

@@ -122,18 +122,23 @@ export class Player {
       }
       if (this.exhausted && this.stamina >= PLAYER.exhaustedUntil) this.exhausted = false;
     }
-    this.trauma = Math.max(0, this.trauma - dt * 0.9);
+    // Jede Erschütterung (Treffer, Koloss, Einsturz) ist am Controller zu spüren
+    const dT = this.trauma - (this._tr || 0);
+    if (dT > 0.05) input.rumble(dT * 1.5, 0.15 + dT, 120 + dT * 420);
+    this.trauma = Math.max(0, this.trauma - dt * 0.9); this._tr = this.trauma;
     this.landDip = damp(this.landDip, 0, 8, dt);
     this.updateCamera(dt);
   }
 
   _look(input, scale = 1) {
     const s = this.game.settings;
-    const { dx, dy } = input.lookDelta();
-    const sens = 0.0022 * s.sensitivity * scale;
-    if (dx) this.lastLookDX = dx;
-    this.yaw -= dx * sens;
-    this.pitch -= dy * sens * (s.invertY ? -1 : 1);
+    const { dx, dy, px, py } = input.lookDelta();
+    // Beim Zielen langsamer; über einem Gegner bremst die Zielhilfe des Controllers zusätzlich (weapon.js)
+    const aim = this.game.weapon ? 1 + ((s.aimSens ?? 0.65) - 1) * this.game.weapon.aimT : 1;
+    const sens = 0.0022 * s.sensitivity * scale * aim, ps = scale * aim * (this.padSlow ?? 1);
+    if (dx || px) this.lastLookDX = dx || px;
+    this.yaw -= dx * sens + px * ps;
+    this.pitch -= (dy * sens + py * ps) * (s.invertY ? -1 : 1);
     this.pitch = clamp(this.pitch, -1.45, 1.45);
     if (this.mode === 'hidden' && this.hide) {
       const lim = this.hide.type === 'locker' ? 0.65 : this.hide.type === 'bed' ? 1.1 : 1.3;
@@ -157,8 +162,11 @@ export class Player {
     const g = level.grid;
     // Ducken
     if (speedScale > 0) {
-      if (this.game.settings.crouchToggle) { if (input.pressed('crouch')) this.crouched = !this.crouched; }
+      // Am Controller immer umschalten: Knopf halten und gleichzeitig zielen wäre unbequem
+      if (this.game.settings.crouchToggle || input.device === 'pad') { if (input.pressed('crouch')) this.crouched = !this.crouched; }
       else this.crouched = input.down('crouch');
+      // Losrennen richtet auf
+      if (this.crouched && input.pressed('sprint') && this.game.settings.crouchToggle) this.crouched = false;
     }
     if (!this.crouched && this.crouchT > 0.05) {
       // aufstehen nur mit genug Kopffreiheit
@@ -168,7 +176,10 @@ export class Player {
     this.crouchT = damp(this.crouchT, this.crouched ? 1 : 0, 10, dt);
     const ax = speedScale > 0 ? input.moveAxis() : { x: 0, y: 0 };
     const phoneOpen = this.game.phone.isOpen();
-    const wantSprint = speedScale > 0 && input.down('sprint') && ax.y > 0.3 && !this.crouched && !this.exhausted && !phoneOpen && this.stamina > 1;
+    // Zielen geht vor Rennen
+    const aimHeld = this.game.weapon && this.game.weapon.has && input.down('aim') && this.game.weapon._canUse();
+    if (this.exhausted || aimHeld) input.padSprint = false;
+    const wantSprint = speedScale > 0 && !aimHeld && input.down('sprint') && ax.y > 0.3 && !this.crouched && !this.exhausted && !phoneOpen && this.stamina > 1;
     this.sprinting = wantSprint;
     const inj = this.injury;
     let speed = this.crouched ? PLAYER.crouch : wantSprint ? PLAYER.sprint * (1 - inj * 0.32) : PLAYER.walk * (1 - inj * 0.2);
@@ -208,7 +219,7 @@ export class Player {
       if (this.pos.y <= ground) {
         const impact = -this.vy;
         this.pos.y = ground; this.vy = 0;
-        if (impact > 3.5) { this.landDip = Math.min(0.25, impact * 0.04); this.game.noise.emit(this.pos.x, this.pos.z, NOISE.land, 'land'); this.game.audio.play('land', { vol: 0.8 }); if (impact > 7) this.damage(15, 'fall'); }
+        if (impact > 3.5) { this.landDip = Math.min(0.25, impact * 0.04); input.rumble(impact * 0.07, impact * 0.04, 130); this.game.noise.emit(this.pos.x, this.pos.z, NOISE.land, 'land'); this.game.audio.play('land', { vol: 0.8 }); if (impact > 7) this.damage(15, 'fall'); }
       }
     } else {
       const diff = ground - this.pos.y;
@@ -230,7 +241,8 @@ export class Player {
 
   _footstep() {
     const r = (this.crouched ? NOISE.crouchStep : this.sprinting ? NOISE.sprintStep : NOISE.walkStep) * (this.wading ? (this.crouched ? 2.5 : 1.7) : 1);
-    const mul = this.game.chapterNoiseMul || 1;
+    // Halb gedrückter Stick = langsamer Schritt = leiser
+    const mul = (this.game.chapterNoiseMul || 1) * (this.crouched || this.sprinting ? 1 : clamp(this.speedNow / PLAYER.walk, 0.4, 1));
     this.game.noise.emit(this.pos.x, this.pos.z, r * mul, 'step');
     this.game.audio.footstep(this.surface(), this.crouched ? 0.25 : this.sprinting ? 1 : 0.55);
   }
@@ -260,11 +272,12 @@ export class Player {
       this.holdT = 0;
       if (input.pressed('interact') && this.target) this._doInteract(this.target);
     }
-    // Klettern
-    if (input.pressed('vault')) this.tryVault();
+    // Klettern: eigene Taste, am Controller der Benutzen-Knopf, wenn sonst nichts anzufassen ist
+    if (input.pressed('vault') || (!this.target && input.padPressed('interact'))) this.tryVault();
     if (input.pressed('heal')) this.startHeal();
     if (input.pressed('flashlight')) this.toggleFlashlight();
-    if (input.pressed('throw') && this.carry) this.throwCarry();
+    // Mit einer Flasche in der Hand wirft auch der Abzug
+    if (this.carry && (input.pressed('throw') || input.pressed('fire'))) { input.consume('fire'); this.throwCarry(); }
     // Auto-Aufnahme von Heilmitteln/Schlüsseln in unmittelbarer Nähe
     for (const it of game.level.items) {
       if (!it.alive || it.info.kind === 'doc' || it.info.kind === 'throw' || it.noAuto) continue;
@@ -498,7 +511,7 @@ export class Player {
   }
   _hiddenUpdate(dt, input) {
     // Atem anhalten
-    const hold = input.down('vault');
+    const hold = input.down('vault') || input.padDown('crouch');
     if (hold && this.breath > 0) {
       this.breathHeld = true;
       if (!this.game.ach.has('atem') && this.game.zombies.some((z) => z.alive && z.state !== 'dormant' && Math.hypot(z.pos.x - this.pos.x, z.pos.z - this.pos.z) < 2.6)) { this._closeT = (this._closeT || 0) + dt; if (this._closeT > 1.5) this.game.ach.unlock('atem'); }

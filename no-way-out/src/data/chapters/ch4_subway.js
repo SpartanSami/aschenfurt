@@ -180,7 +180,7 @@ export default {
         c.objective('Zum Bahnsteig. Folge der U3 Richtung Marktplatz.');
         await c.wait(2.5);
         c.msg('unknown', 'UNBEKANNT', 'Die U-Bahn ist dunkel. Halte dich an das Licht – aber nicht zu lange.');
-        c.g.hud.toast(`Drehkreuze: <kbd>${c.g.input.label('vault')}</kbd> klettern`);
+        c.g.hud.toast(`Drehkreuze: ${c.g.input.key('vault')} klettern`);
       },
     },
     { id: 'c4_stairs', when: 'enter:stairs', do: async (c) => { c.checkpoint('platform'); await c.wait(3); await c.lines([{ s: 'ilyas', t: 'Der Bahnsteig ist eingestürzt. Da vorne. Wir müssen durch den Zug.', v: 'i4_a' }]); c.objective('Der Bahnsteig ist eingestürzt – gehe durch Zug 3117.'); } },
@@ -238,7 +238,7 @@ export default {
         await c.wait(0.6);
         c.lines([{ s: 'ilyas', t: 'Aus dem Querschlag! Lauft! Bahnsteig rechts – hoch da!', v: 'i4_l' }]);
         c.objective('Lauf! Klettere auf den Bahnsteig Marktplatz!');
-        g.hud.toast(`Bahnsteigkante: <kbd>${g.input.label('vault')}</kbd> hochklettern`);
+        g.hud.toast(`Bahnsteigkante: ${g.input.key('vault')} hochklettern`);
         const t = g.difficulty.chaseTime;
         for (const [i, z] of [33.5, 34.5, 32.5, 35].entries()) {
           const s = c.spawn({ x: 92.5 + (i % 2), z, type: 'hunter', outfit: ['civilian', 'suit', 'civilian2', 'security'][i] });

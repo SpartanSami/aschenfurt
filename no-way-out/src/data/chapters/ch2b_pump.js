@@ -214,7 +214,7 @@ export default {
         await c.wait(2.4);
         await c.lines([{ s: 'mine', t: 'Die Spätschicht. Sie wollten die Pumpen retten.' }]);
         c.objective('Durch das Becken zur Schaltwarte (Ostseite). Im Wasser bist du langsam und laut.');
-        g.hud.toast(`Im Wasser: langsamer und lauter. <kbd>${g.input.label('throw')}</kbd> Werfen lenkt sie ab.`);
+        g.hud.toast(`Im Wasser: langsamer und lauter. ${g.input.key('throw')} Werfen lenkt sie ab.`);
       },
     },
     { id: 'c2b_schott', when: 'locked:schott_a', do: async (c) => { c.say('sami', 'Das Schott. Die Steuerung ist in der Schaltwarte.', { d: 2.4 }); } },

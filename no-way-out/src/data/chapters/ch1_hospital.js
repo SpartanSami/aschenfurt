@@ -335,7 +335,7 @@ export default {
         p.mode = 'normal'; p.crouched = false;
         c.flag('woke');
         c.objective('Nimm das Telefon.');
-        g.hud.toast(`<kbd>${g.input.label('interact')}</kbd> Interagieren · <kbd>${g.input.label('forward')}${g.input.label('left')}${g.input.label('back')}${g.input.label('right')}</kbd> Bewegen`);
+        g.hud.toast(`${g.input.key('interact')} Benutzen · ${g.input.moveKeys()} Bewegen`);
       },
     },
     {
@@ -347,7 +347,7 @@ export default {
         c.oldMsg('nexara', 'NEXARA Info', 'Ihre Schicht im Halden-Institut wurde bestätigt. Zutritt Sektion B: freigegeben (Profil 017).', { time: 'Fr.' });
         c.photo('lighthouse', 'Leuchtturm Nordenstrand – mit Elif');
         g.phone.addCall('UNBEKANNT (…017)', 'missed', 'Mo. 03:31');
-        g.hud.toast(`<kbd>${g.input.label('phone')}</kbd> Smartphone · <kbd>${g.input.label('flashlight')}</kbd> Taschenlampe`);
+        g.hud.toast(`${g.input.key('phone')} Smartphone · ${g.input.key('flashlight')} Taschenlampe`);
         await c.wait(1.2);
         c.msg('unknown', 'UNBEKANNT', 'Du bist wach. Gut.');
         await c.wait(3.5);
@@ -410,7 +410,7 @@ export default {
         await c.wait(1.5);
         c.msg('unknown', 'UNBEKANNT', 'Bewegung im Wartebereich. Duck dich. Bleib hinter den Sitzreihen.');
         c.objective('Schleiche an der Gestalt vorbei.');
-        c.g.hud.toast(`<kbd>${c.g.input.label('crouch')}</kbd> Schleichen · im Dunkeln und geduckt bist du kaum zu sehen`);
+        c.g.hud.toast(`${c.g.input.key('crouch')} Schleichen · im Dunkeln und geduckt bist du kaum zu sehen`);
         await c.wait(6);
         c.msg('unknown', 'UNBEKANNT', 'Treppenhaus Ost ist verriegelt. Quarantäne. Nimm den Weg über die Intensivstation.', { photo: 'route1', photoTitle: 'Weg zum Lastenaufzug' });
         c.objective('Gelange über die Intensivstation zum Lastenaufzug.');
@@ -433,14 +433,14 @@ export default {
         c.flag('its_woke');
         await c.wait(1.2);
         c.objective('Lauf! Westausgang – versteck dich im Personalbereich.');
-        c.g.hud.toast(`<kbd>${c.g.input.label('sprint')}</kbd> Rennen · Ausdauer ist begrenzt`);
+        c.g.hud.toast(`${c.g.input.key('sprint')} Rennen · Ausdauer ist begrenzt`);
         // Warten, bis der Verfolger aufgibt
         let calm = 0;
         await c.until(() => {
           const zz = c.zombie('z_its');
           const p = c.g.player;
           if (!zz) return true;
-          if (p.mode === 'hidden' && !c.get('hint_breath')) { c.flag('hint_breath'); c.msg('unknown', 'UNBEKANNT', 'Ruhig atmen. Wenn er nah ist: Luft anhalten. Nicht zu lange.'); c.g.hud.toast(`Im Versteck: <kbd>${c.g.input.label('breath')}</kbd> gedrückt halten = Atem anhalten`); }
+          if (p.mode === 'hidden' && !c.get('hint_breath')) { c.flag('hint_breath'); c.msg('unknown', 'UNBEKANNT', 'Ruhig atmen. Wenn er nah ist: Luft anhalten. Nicht zu lange.'); c.g.hud.toast(`Im Versteck: ${c.g.input.key('breath')} gedrückt halten = Atem anhalten`); }
           const busy = ['chase', 'attack', 'grab', 'alert', 'checkhide', 'bash', 'getup', 'search'].includes(zz.state);
           calm = busy ? 0 : calm + 1 / 30;
           return calm > 3 && p.pos.z > 22 && p.pos.x < 45;

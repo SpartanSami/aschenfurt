@@ -362,7 +362,7 @@ export default {
         c.noise(36, 17, 22, 'glass');
         for (const z of crowd) if (z.alive) z.forceChase();
         c.objective('Lauf! Treppenhaus Süd – Brandschutztür schließen!');
-        g.hud.toast(`Am Schalter <kbd>${g.input.label('interact')}</kbd>: Brandschutztür schließen und verriegeln`);
+        g.hud.toast(`Am Schalter ${g.input.key('interact')}: Brandschutztür schließen und verriegeln`);
       },
     },
     {
@@ -392,7 +392,7 @@ export default {
     {
       id: 'c1b_stairs_hint', when: 'enter:stairs', if: (c) => !c.get('fire_closed') && c.get('glass:wait'), do: async (c) => {
         await c.wait(0.8);
-        if (!c.get('fire_closed')) c.toast(`Schalter neben der Tür: <kbd>${c.g.input.label('interact')}</kbd> Brandschutztür schließen`);
+        if (!c.get('fire_closed')) c.toast(`Schalter neben der Tür: ${c.g.input.key('interact')} Brandschutztür schließen`);
       },
     },
     // ---------- Keller ----------

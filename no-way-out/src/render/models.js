@@ -22,11 +22,11 @@ export function setModelQuality(lod, size) { if (lod !== LOD) { LOD = lod; geos.
 export const hasModel = (n) => !!(bin && MODELS[n]);
 export const modelsReady = async () => { while (pending.size) await Promise.all([...pending]); };
 
-function decode(m) {
+function decode(m, lod) {
   const d = inflateSync(bin.subarray(m.o, m.o + m.l)), n = m.n; let o = 0;
   const plane = (c) => { const r = new Uint16Array(c); let p = 0; for (let i = 0; i < c; i++) { const v = d[o + i] | (d[o + c + i] << 8); p = (p + ((v >>> 1) ^ -(v & 1))) & 0xffff; r[i] = p; } o += c * 2; return r; };
   const q = [plane(n), plane(n), plane(n)], t = [plane(n), plane(n)], ox = d.subarray(o, o + n), oy = d.subarray(o + n, o + 2 * n); o += 2 * n;
-  const hi = plane(m.i[0]), lo = plane(m.i[1]); let idx = LOD && lo.length ? lo : hi;
+  const hi = plane(m.i[0]), lo = plane(m.i[1]); const idx = lod && lo.length ? lo : hi;
   // nur die in dieser Stufe benutzten Ecken übernehmen
   const map = new Int32Array(n).fill(-1); let k = 0; const ix = new Uint16Array(idx.length);
   for (let i = 0; i < idx.length; i++) { if (map[idx[i]] < 0) map[idx[i]] = k++; ix[i] = map[idx[i]]; }
@@ -44,9 +44,10 @@ function decode(m) {
   return g;
 }
 // Geometrie in Metern: Ursprung in der Mitte am Boden (nicht verändern – vorher clone())
-export function modelGeo(name) {
+// lo: grobe Stufe erzwingen (kleine Teile in Regalen)
+export function modelGeo(name, lo = false) {
   if (!hasModel(name)) return null;
-  let g = geos.get(name); if (!g) { try { g = decode(MODELS[name]); } catch (e) { console.warn('Modell', name, e && e.message); return null; } geos.set(name, g); }
+  const key = name + (lo || LOD ? '-' : ''); let g = geos.get(key); if (!g) { try { g = decode(MODELS[name], lo || LOD); } catch (e) { console.warn('Modell', name, e && e.message); return null; } geos.set(key, g); }
   return g;
 }
 export const modelSize = (name) => { const p = MODELS[name].p; return [p[3] - p[0], p[4] - p[1], p[5] - p[2]]; };

@@ -460,7 +460,7 @@ export default {
           c.fact('Die Stimme vom Telefon kann auch über die Lautsprecher des Instituts sprechen. Sie hat Zugriff auf ARGUS.');
         })();
         c.objective('Durch die Schleusen – bevor sie schließen! (Alternativ: Lüftungsschacht)');
-        c.g.hud.toast(`Schacht: nur geduckt <kbd>${c.g.input.label('crouch')}</kbd>`);
+        c.g.hud.toast(`Schacht: nur geduckt ${c.g.input.key('crouch')}`);
         await c.wait(2.5 * t);
         // Überlauf Sektion C bricht auf
         const od = c.door('d_overflow'); if (od) { od.setLocked(false); od.open(null, { force: true, fast: true }); od.broken = true; }

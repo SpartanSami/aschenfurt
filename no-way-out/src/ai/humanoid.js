@@ -54,6 +54,33 @@ function limb(r, len, m) {
   return mesh;
 }
 
+// ---------- Liegehaltungen ----------
+// Gelenkwinkel aus Richtungen: dir = Richtung des Oberarms/Oberschenkels, flex = wohin Unterarm/Unterschenkel abknickt
+// (Körperachsen: +x rechts, +y Kopf, −z vorn). Ergebnis in der Vorzeichen-Konvention der Zielwerte.
+const _m = new THREE.Matrix4(), _e = new THREE.Euler(), V = (a) => new THREE.Vector3(...a);
+const LT = (dir, flex, leg = false) => {
+  const Y = V(dir).normalize().negate(), Z = V(flex); if (!leg) Z.negate(); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); const X = new THREE.Vector3().crossVectors(Y, Z);
+  _e.setFromRotationMatrix(_m.makeBasis(X, Y, Z)); return [-_e.x, _e.y, _e.z];
+};
+const flip = (P) => { const o = {}; for (const [k, v] of Object.entries(P)) o[k.replace(/[LR]$/, (c) => (c === 'L' ? 'R' : 'L'))] = [v[0], -v[1], -v[2]]; return o; };
+// auf der linken Seite, halb nach vorn gerollt (stabile Seitenlage); u = oben, f = vorn am Boden entlang
+const u = [0.9, 0, 0.435], f = [0.435, 0, -0.9], mix = (a, b, c) => [a * f[0] + b * u[0], c, a * f[2] + b * u[2]];
+const SIDE = { spine: [0.22, 0, 0.06], neck: [0.15, 0.25, 0.12], head: [0.1, 0.3, 0.12], shL: LT(mix(0.8, 0.02, 0.45), [0, 1, 0]), elL: [-0.75, 0, 0], shR: LT(mix(0.72, -0.55, -0.35), mix(0.3, -0.2, -0.6)), elR: [-0.8, 0, 0], hipL: LT(mix(0.12, 0, -0.98), mix(-1, 0, 0), true), knL: [0.35, 0, 0], hipR: LT(mix(0.74, -0.2, -0.6), mix(-0.5, -0.1, -1), true), knR: [1.15, 0, 0], ankL: [0.5, 0, 0], ankR: [0.35, 0, 0] };
+const DEAD = [
+  // 0: auf dem Rücken, ein Arm ausgestreckt, eine Hand auf dem Bauch, ein Knie nach außen gefallen
+  { spine: [0.02, 0, 0.05], neck: [0.05, 0.3, 0.08], head: [0, 0.55, 0.1], shL: LT([-0.78, -0.62, 0.1], [-0.2, 1, 0.12]), elL: [-0.85, 0, 0], shR: LT([0.4, -0.9, 0.1], [-1, -0.05, -0.32]), elR: [-1.45, 0, 0], hipL: LT([-0.1, -1, 0], [0.35, 0, 0.6], true), knL: [0.06, 0, 0], hipR: LT([0.46, -0.88, -0.03], [-1, -0.35, 0.05], true), knR: [0.95, 0, 0], ankL: [0.4, 0, 0], ankR: [0.35, 0, 0] },
+  // 1: auf dem Bauch, ein Arm neben dem Kopf, Gesicht zur Seite
+  { spine: [-0.04, 0, -0.04], neck: [-0.12, 0.5, 0], head: [-0.05, 0.75, 0], shL: LT([-0.86, 0.45, -0.12], [0.35, 1, -0.05]), elL: [-1.2, 0, 0], shR: LT([0.38, -0.92, -0.04], [0.5, -1, -0.1]), elR: [-0.25, 0, 0], hipL: LT([-0.1, -1, 0], [0.12, 0, 1], true), knL: [0.05, 0, 0], hipR: LT([0.42, -0.9, -0.04], [-1, -0.3, 0], true), knR: [0.75, 0, 0], ankL: [1.25, 0, 0], ankR: [0.9, 0, 0] },
+  SIDE, flip(SIDE),
+];
+// Schlafend auf dem Rücken / flach auf dem Bauch / auf allen vieren (Zwischenhaltung beim Aufstehen)
+const LYING = { hips: [0, 0, 0], spine: [0.02, 0, 0.03], neck: [0.08, 0.1, 0.05], head: [0, 0.4, 0.1], shL: LT([-0.36, -0.93, 0.1], [0.25, -1, -0.1]), elL: [-0.22, 0, 0], shR: LT([0.34, -0.92, 0.12], [-1, -0.1, -0.35]), elR: [-1.35, 0, 0], hipL: [0, 0.35, -0.07], knL: [0.05, 0, 0], hipR: [0, -0.3, 0.12], knR: [0.12, 0, 0], ankL: [0.45, 0, 0], ankR: [0.4, 0, 0] };
+const PRONE = { ...DEAD[1], hips: [0, 0, 0], shR: LT([0.82, 0.2, -0.2], [-0.2, 1, -0.05]), elR: [-1.5, 0, 0], neck: [-0.3, 0.1, 0], head: [-0.3, 0.2, 0] };
+const FOURS = { hips: [0, 0, 0], spine: [0.42, 0, 0.05], neck: [-0.25, 0, 0], head: [-0.25, 0, 0.1], shL: [-0.95, 0, -0.12], elL: [-0.2, 0, 0], shR: [-1.15, 0, 0.14], elR: [-0.15, 0, 0], hipL: [-1.15, 0, -0.08], knL: [1.5, 0, 0], hipR: [-0.3, 0, 0.1], knR: [1.45, 0, 0], ankL: [0.1, 0, 0], ankR: [0.9, 0, 0] };
+// Stufen [Anteil, Hüfthöhe, Hüfte vor/zurück, Neigung, Drehung um die Längsachse, Gelenke]
+const RISE = { lying: [[0, 0.95, 0, 0, 0, null], [0.42, 0.47, 0.34, -0.85, 0, FOURS], [0.74, 0.15, 0.6, -Math.PI / 2, 0, PRONE], [1, 0.12, 0.68, -Math.PI / 2, Math.PI, LYING]], prone: [[0, 0.95, 0, 0, 0, null], [0.5, 0.47, 0.34, -0.85, 0, FOURS], [1, 0.12, 0.62, -Math.PI / 2, 0, PRONE]] };
+const _R = new THREE.Euler(), _h = new THREE.Vector3();
+
 export class Humanoid {
   constructor(o = {}) {
     const outfit = OUTFITS[o.outfit || 'gown'];
@@ -119,7 +146,7 @@ export class Humanoid {
     this.knL = J(this.hipL, 0, -0.44, 0); this.knR = J(this.hipR, 0, -0.44, 0);
     for (const [k, n] of [[this.knL, 0], [this.knR, 1]]) {
       M(k, A.limbGeo('calf', 0.4, legC ? { cloth: 1, bend: 0.05, until: 0.98, seed: n + 7 } : {}), bottom);
-      const f = M(k, A.shoeGeo(), legC ? sole : skin); f.position.set(0, -0.425, -0.05);
+      const an = J(k, 0, -0.385, 0), f = M(an, A.shoeGeo(), legC ? sole : skin); f.position.set(0, -0.04, -0.05); if (n) this.ankR = an; else this.ankL = an;
     }
 
     if (o.bulk) {
@@ -178,6 +205,7 @@ export class Humanoid {
     set('hipR', -Math.sin(ph) * legA * limpR - this.crouch * 0.9, 0, 0);
     set('knL', Math.max(0, -Math.sin(ph + 1.2)) * legA * 1.4 * limpL + this.crouch * 1.4, 0, 0);
     set('knR', Math.max(0, Math.sin(ph + 1.2)) * legA * 1.4 * limpR + this.crouch * 1.4, 0, 0);
+    for (const q of ['L', 'R']) set('ank' + q, clamp(-0.8 * (T['hip' + q][0] + T['kn' + q][0]), -0.55, 0.5), 0, 0);   // Fuß flach aufsetzen und abrollen
     set('spine', lean + Math.sin(ph * 2) * 0.03 * walkAmt, Math.sin(ph) * 0.1 * walkAmt, (this.human ? 0 : Math.sin(ph) * 0.07 * walkAmt) + this.limp * 0.06);
     set('hips', 0, 0, this.human ? 0 : Math.sin(ph) * 0.04 * walkAmt);
     // Arme
@@ -255,11 +283,9 @@ export class Humanoid {
     // Haltung (liegen / sitzen / knien) einblenden
     const pb = this.poseBlend;
     if (pb > 0.001 && this.pose !== 'crawl' && this.pose !== 'dead') {
-      const P = this._poseTargets(this.pose);
-      for (const k of Object.keys(P)) {
-        const a = T[k] || [0, 0, 0], b = P[k];
-        T[k] = [a[0] + (b[0] - a[0]) * pb, a[1] + (b[1] - a[1]) * pb, a[2] + (b[2] - a[2]) * pb];
-      }
+      const R = RISE[this.pose], mixT = (P, w) => { for (const k of Object.keys(P)) { const a = T[k] || [0, 0, 0], b = P[k]; T[k] = [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w]; } };
+      if (R) { let i = 0; while (i < R.length - 2 && pb > R[i + 1][0]) i++; const A0 = R[i], B0 = R[i + 1], w = sstep(A0[0], B0[0], pb); if (A0[5]) mixT(A0[5], 1); mixT(B0[5], w); this._rise = [A0, B0, w]; }
+      else mixT(this._poseTargets(this.pose), pb);
     }
     const rate = this.mode === 'attack' || this.mode === 'grab' || this.flinch > 0 ? 22 : this.pose === 'dead' ? 14 : this.human ? 12 : 9;
     for (const k of Object.keys(T)) {
@@ -272,7 +298,7 @@ export class Humanoid {
     // Hüfthöhe
     const bob = Math.abs(Math.sin(ph)) * 0.03 * walkAmt;
     let hipY = 0.95 - bob - Math.abs(this.limp) * 0.02 * Math.max(0, Math.sin(ph)) - this.crouch * 0.32;
-    let hipZ = 0, rootRX = 0, rootRZ = 0, bx = 0, by = 0, bz = 0;
+    let hipZ = 0, rootRX = 0, rootRY = 0, rootRZ = 0, bx = 0, by = 0, bz = 0;
     if (this.pose === 'crawl') {
       // flach auf dem Bauch, Oberkörper leicht aufgerichtet; Brust liegt über dem Standpunkt
       hipY = 0.95; rootRX = -Math.PI / 2 + (this.dead ? 0.06 : 0.3); bz = 0.9; by = this.dead ? 0.0 : 0.02 + Math.abs(Math.sin(ph)) * 0.025;
@@ -282,16 +308,18 @@ export class Humanoid {
       hipY = 0.95 - 0.16 * a * (1 - b);
       const s = this.deathStyle;
       if (s === 0) rootRX = Math.PI / 2 * b; else if (s === 1) rootRX = -Math.PI / 2 * b;
-      else rootRZ = (s === 2 ? 1 : -1) * Math.PI / 2 * b;
-      by = 0.12 * b;
+      else { rootRZ = (s === 2 ? 1 : -1) * Math.PI / 2 * b; rootRX = -0.45 * sstep(0.7, 1, pb); }
+      by = (s < 2 ? 0.115 : 0.175) * b;
     } else if (pb > 0.001) {
-      const py = this.pose === 'lying' ? 0.12 : this.pose === 'sitting' ? 0.18 : this.pose === 'kneel' ? 0.52 : 0.95;
-      hipY = hipY + (py - hipY) * pb;
-      if (this.pose === 'lying') { rootRX = -Math.PI / 2 * pb; hipZ = 0; bz = 0.8 * pb; }
+      if (RISE[this.pose] && this._rise) {
+        // Lage der Hüfte vorgeben; der Drehpunkt (Körpergruppe) ergibt sich daraus
+        const [a, b, w] = this._rise, l = (i) => a[i] + (b[i] - a[i]) * w; rootRX = l(3); rootRY = l(4);
+        _h.set(0, hipY, 0).applyEuler(_R.set(rootRX, rootRY, 0)); const s = this.body.scale.x; by = l(1) - _h.y; bz = l(2) - _h.z; by *= s; bz *= s;
+      } else { const py = this.pose === 'sitting' ? 0.18 : this.pose === 'kneel' ? 0.52 : 0.95; hipY = hipY + (py - hipY) * pb; }
     }
     this.hips.position.y = hipY;
     this.hips.position.z = hipZ;
-    this.body.rotation.x = rootRX;
+    this.body.rotation.x = rootRX; this.body.rotation.y = rootRY;
     this.body.rotation.z = rootRZ;
     this.body.position.set(bx, by, bz);
   }
@@ -303,7 +331,7 @@ export class Humanoid {
     if (this.dead) {
       set('shL', -2.2, 0, -0.5); set('shR', -1.2, 0, 0.6); set('elL', -0.2, 0, 0); set('elR', -0.6, 0, 0);
       set('spine', 0, 0, 0.05); set('hips', 0, 0, 0); set('neck', 0.1, 0.4, 0.2); set('head', 0.1, 0.6, 0.3);
-      set('hipL', 0, 0, -0.08); set('hipR', 0, 0, 0.1); set('knL', 0.1, 0, 0); set('knR', 0.2, 0, 0);
+      set('hipL', 0, 0, -0.08); set('hipR', 0, 0, 0.1); set('knL', 0.1, 0, 0); set('knR', 0.2, 0, 0); set('ankL', 1.1); set('ankR', 1.0);
       return 0.35;
     }
     const moving = this.speed > 0.05;
@@ -312,7 +340,7 @@ export class Humanoid {
     set('elL', -0.25 - 0.7 * Math.max(0, Math.cos(ph)), 0, 0); set('elR', -0.25 - 0.7 * Math.max(0, -Math.cos(ph)), 0, 0);
     set('spine', -0.15, 0.12 * sL, 0.1 * sL); set('hips', 0, 0, -0.06 * sL);
     set('neck', -0.45, 0.15 * Math.sin(this.time * 0.7), 0.1 + this.tilt * 0.3); set('head', -0.35 + this.twitch * 0.2, this.lookYaw * 0.5, this.tilt * 0.5);
-    set('hipL', -0.1, 0, -0.08); set('hipR', -0.05, 0, 0.1); set('knL', 0.3, 0, 0); set('knR', 0.15, 0, 0);
+    set('hipL', -0.1, 0, -0.08); set('hipR', -0.05, 0, 0.1); set('knL', 0.3, 0, 0); set('knR', 0.15, 0, 0); set('ankL', 1.1); set('ankR', 1.0);
     if (this.mode === 'attack' || this.mode === 'grab' || this.mode === 'bash') {
       // nach den Knöcheln greifen
       const k = Math.sin(this.time * 12) * 0.12;
@@ -327,14 +355,9 @@ export class Humanoid {
   _deadTargets(T) {
     for (const k of Object.keys(T)) delete T[k];
     const pb = this.poseBlend, a = sstep(0, 0.45, pb), b = sstep(0.3, 1, pb), s = this.deathStyle;
-    const side = s === 3 ? -1 : 1;
-    const set = (k, x = 0, y = 0, z = 0) => { T[k] = [x, y, z]; };
-    set('spine', 0.35 * a * (1 - b) + (s === 1 ? -0.1 : 0.1) * b, 0, 0.1 * b * side);
-    set('neck', 0.3 * a, 0.3 * b * side, 0.2 * b * side); set('head', 0.4 * a * (1 - b), 0.7 * b * side, 0.3 * b * side);
-    set('shL', -0.4 * a + (s === 0 ? -0.5 : s === 1 ? 0.3 : -0.3) * b, 0.2 * b, -0.15 - 0.35 * b); set('shR', -0.3 * a + (s === 0 ? -0.15 : s === 1 ? 0.4 : -0.6) * b, -0.3 * b, 0.15 + 0.5 * b);
-    set('elL', -0.5 * a - 0.35 * b, 0, 0); set('elR', -0.4 * a - 0.15 * b, 0, 0);
-    set('hipL', -0.55 * a * (1 - b) - 0.15 * b, 0, -0.05 - 0.12 * b); set('hipR', -0.5 * a * (1 - b) + 0.1 * b, 0, 0.05 + 0.1 * b);
-    set('knL', 1.05 * a * (1 - b) + 0.35 * b, 0, 0); set('knR', 1.0 * a * (1 - b) + 0.1 * b, 0, 0);
+    const D = DEAD[s] || DEAD[0], set = (k, x) => { const q = D[k] || [0, 0, 0]; T[k] = [x * a * (1 - b) + q[0] * b, q[1] * b, q[2] * b]; };
+    set('hips', 0); set('spine', 0.35); set('neck', 0.3); set('head', 0.4); set('shL', -0.4); set('shR', -0.3); set('elL', -0.5); set('elR', -0.4);
+    set('hipL', -0.55); set('hipR', -0.5); set('knL', 1.05); set('knR', 1.0); set('ankL', -0.4); set('ankR', -0.4);
     return 0.25 + 0.2 * b;
   }
 
@@ -342,9 +365,8 @@ export class Humanoid {
   hit(head, side = 1) { this.flinch = 1; this.flinchHead = !!head; this.flinchSide = side; }
 
   _poseTargets(p) {
-    if (p === 'lying') return { hips: [0, 0, 0], spine: [0, 0, 0], neck: [0.1, 0, 0], head: [0, 0.6, 0.2], shL: [0.1, 0, -0.4], shR: [0.2, 0, 0.6], elL: [-0.3, 0, 0], elR: [-0.2, 0, 0], hipL: [0, 0, -0.08], hipR: [0, 0, 0.12], knL: [0.2, 0, 0], knR: [0, 0, 0] };
-    if (p === 'sitting') return { hips: [0, 0, 0], spine: [-0.25, 0, 0.1], neck: [0.5, 0, 0], head: [0.4, 0.3, 0.3], shL: [0.2, 0, -0.2], shR: [0.1, 0, 0.25], elL: [-0.5, 0, 0], elR: [-0.3, 0, 0], hipL: [-1.5, 0, -0.15], hipR: [-1.45, 0, 0.2], knL: [0.2, 0, 0], knR: [0.5, 0, 0] };
-    if (p === 'kneel') { const k = Math.sin(this.time * 4) * 0.12; return { hips: [0, 0, 0], spine: [0.9 + k, 0, 0], neck: [0.4, 0, 0], head: [0.3 + k, 0, 0], shL: [-0.9, 0, -0.1], shR: [-0.8, 0, 0.1], elL: [-0.9, 0, 0], elR: [-1.0, 0, 0], hipL: [-0.2, 0, -0.1], hipR: [-0.2, 0, 0.1], knL: [1.9, 0, 0], knR: [1.9, 0, 0] }; }
+    if (p === 'sitting') return { hips: [0, 0, 0], spine: [-0.25, 0, 0.1], neck: [0.5, 0, 0], head: [0.4, 0.3, 0.3], shL: [0.2, 0, -0.2], shR: [0.1, 0, 0.25], elL: [-0.5, 0, 0], elR: [-0.3, 0, 0], hipL: [-1.5, 0, -0.15], hipR: [-1.45, 0, 0.2], knL: [0.2, 0, 0], knR: [0.5, 0, 0], ankL: [0.35, 0, 0], ankR: [0.3, 0, 0] };
+    if (p === 'kneel') { const k = Math.sin(this.time * 4) * 0.12; return { hips: [0, 0, 0], spine: [0.9 + k, 0, 0], neck: [0.4, 0, 0], head: [0.3 + k, 0, 0], shL: [-0.9, 0, -0.1], shR: [-0.8, 0, 0.1], elL: [-0.9, 0, 0], elR: [-1.0, 0, 0], hipL: [-0.2, 0, -0.1], hipR: [-0.2, 0, 0.1], knL: [1.9, 0, 0], knR: [1.9, 0, 0], ankL: [1.0, 0, 0], ankR: [1.0, 0, 0] }; }
     return {};
   }
 

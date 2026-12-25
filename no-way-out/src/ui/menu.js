@@ -1,7 +1,7 @@
 // Menüs: Hauptmenü, Schwierigkeitsgrad, Kapitelauswahl, Einstellungen (inkl. Tastenbelegung),
 // Pause, Tod, Enden/Abspann. Atmosphärisch, aber schnell bedienbar.
-import { DIFFICULTY, ACTION_NAMES, DEFAULT_BINDINGS } from '../core/config.js';
-import { Input } from '../core/input.js';
+import { DIFFICULTY, ACTION_NAMES, DEFAULT_BINDINGS, DEFAULT_PAD, PAD_ACTIONS } from '../core/config.js';
+import { Input, padGlyph } from '../core/input.js';
 import { CHAPTERS, CHAPTER_ORDER, CHAPTER_SEQ } from '../data/chapters/index.js';
 import { ENDINGS } from '../data/story/endings.js';
 import { rankOf, fmtTime } from '../systems/stats.js';
@@ -26,29 +26,99 @@ export class Menu {
     this.loadingEl = h('<div class="loading"><div class="spin"></div><span>Lädt …</span></div>');
     root.appendChild(this.loadingEl);
     this.screen = null;
+    window.addEventListener('keydown', (e) => this._keyMenu(e));
+    // Mit der Maus: Tastatur-Auswahl ausblenden
+    this.root.addEventListener('mousemove', () => { if (this._keyNav) { this._keyNav = false; this._padFocus?.classList.remove('padsel'); this._padFocus = null; } });
   }
   loading(b) { this.loadingEl.classList.toggle('show', b); }
 
-  // Gamepad-Bedienung aller Menüs: Steuerkreuz/Stick wählt, A bestätigt, B = zurück
-  padNav(inp) {
-    if (!inp.pad || !this.screen) return;
-    const btns = [...this.root.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent !== null);
-    if (!btns.length) return;
-    const ay = inp.pad.axes[1] || 0;
-    const stickUp = ay < -0.6 && !(this._stickY < -0.6), stickDown = ay > 0.6 && !(this._stickY > 0.6);
-    this._stickY = ay;
-    let i = btns.indexOf(this._padFocus);
-    if (inp.padPressed('forward') || stickUp) i = i <= 0 ? btns.length - 1 : i - 1;
-    else if (inp.padPressed('back') || stickDown) i = i < 0 || i >= btns.length - 1 ? 0 : i + 1;
-    else if (i < 0) return;
-    if (btns[i] !== this._padFocus) {
-      if (this._padFocus) this._padFocus.classList.remove('padsel');
-      this._padFocus = btns[i]; this._padFocus.classList.add('padsel'); this._padFocus.focus?.();
-      this.game.audio.play('ui', { vol: 0.3 });
-    }
-    if (inp.padPressed('interact') && this._padFocus) this._padFocus.click();
-    if (inp.padPressed('vault')) { const back = this.root.querySelector('[data-a=back]'); if (back) back.click(); }
+  // ---------- Bedienung ohne Maus (Controller, Pfeiltasten) ----------
+  // Steuerkreuz/Stick/Pfeile wandern zum nächstgelegenen Feld, ◀ ▶ verstellen Regler, A/Enter bestätigt,
+  // B/Esc geht zurück, LB/RB wechseln die Reiter, der rechte Stick rollt lange Seiten.
+  _fields() { return [...this.root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')].filter((e) => e.offsetParent !== null); }
+  _keyOf(e) { return e.tagName + JSON.stringify(e.dataset); }
+  _sel(e, quiet) {
+    if (this._padFocus && this._padFocus !== e) this._padFocus.classList.remove('padsel');
+    this._padFocus = e; if (!e) return;
+    e.classList.add('padsel'); e.focus?.({ preventScroll: true }); e.scrollIntoView?.({ block: 'nearest' });
+    this._mem = this._mem || {}; if (this.screen) this._mem[this.screen.className] = this._keyOf(e);
+    if (!quiet) this.game.audio.play('ui', { vol: 0.3 });
   }
+  // Nach einem Bildwechsel: zuletzt gewählte Stelle dieses Bildes, sonst der Hauptknopf
+  _ensure() {
+    if (this._padFocus && this._padFocus.isConnected && this.root.contains(this._padFocus)) return true;
+    const f = this._fields(); if (!f.length) { this._padFocus = null; return false; }
+    const m = this._mem && this.screen && this._mem[this.screen.className];
+    this._sel((m && f.find((e) => this._keyOf(e) === m)) || f.find((e) => e.classList.contains('primary')) || f.find((e) => e.dataset.a === 'cont') || f.find((e) => e.classList.contains('sel')) || f[0], true);
+    return true;
+  }
+  _go(dir) {
+    if (!this._ensure()) return;
+    const cur = this._padFocus, side = dir === 'left' || dir === 'right', sgn = dir === 'left' || dir === 'up' ? -1 : 1;
+    if (side && this._adjust(cur, sgn)) return;
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bs = Infinity, wrap = null, ws = Infinity;
+    for (const e of this._fields()) {
+      if (e === cur) continue;
+      const q = e.getBoundingClientRect(), ex = q.left + q.width / 2, ey = q.top + q.height / 2;
+      const along = side ? (sgn > 0 ? q.left - r.right : r.left - q.right) : (sgn > 0 ? q.top - r.bottom : r.top - q.bottom);
+      // Querabstand: 0, solange sich die Felder überlappen
+      const off = side ? Math.max(0, Math.max(q.top, r.top) - Math.min(q.bottom, r.bottom)) : Math.max(0, Math.max(q.left, r.left) - Math.min(q.right, r.right));
+      if (side && off > 4) continue;   // seitwärts nur innerhalb derselben Zeile
+      if (along > -Math.min(side ? r.width : r.height, side ? q.width : q.height) * 0.5 && (side ? (ex - cx) : (ey - cy)) * sgn > 1) { const sc = Math.max(0, along) + off * (side ? 2.5 : 0.12) + Math.abs(side ? ey - cy : ex - cx) * 0.02; if (sc < bs) { bs = sc; best = e; } }
+      if (!side) { const sc = (ey - cy) * sgn + off * 0.5; if (sc < ws) { ws = sc; wrap = e; } }
+    }
+    const t = side && best && bs > 400 ? null : best || wrap;
+    if (t) this._sel(t);
+  }
+  // Regler, Auswahl und Häkchen mit ◀ ▶ verstellen
+  _adjust(e, sgn) {
+    if (e.tagName === 'SELECT') { const n = e.options.length; e.selectedIndex = (e.selectedIndex + sgn + n) % n; }
+    else if (e.type === 'range') {
+      const lo = +e.min, hi = +e.max, st = +e.step || 1, k = Math.max(1, Math.round((hi - lo) / st / 24));
+      e.value = Math.max(lo, Math.min(hi, +e.value + sgn * st * k));
+    } else if (e.type === 'checkbox') e.checked = sgn > 0;
+    else return false;
+    e.dispatchEvent(new Event('input', { bubbles: true })); this.game.audio.play('ui', { vol: 0.25 });
+    return true;
+  }
+  _ok() { const e = this._padFocus; if (!e || !e.isConnected) return; if (e.tagName === 'SELECT') this._adjust(e, 1); else if (e.type !== 'range') e.click(); }
+  _back() {
+    const b = this.root.querySelector('[data-a=back]'); if (b) { b.click(); return true; }
+    if (this.game.mode === 'paused') { this.game.resume(); return true; }
+    return false;
+  }
+  _tab(d) { const t = [...this.root.querySelectorAll('[data-tab]')]; if (!t.length) return; const i = t.findIndex((e) => e.classList.contains('sel')); t[(i + d + t.length) % t.length].click(); }
+  padNav(inp, dt = 1 / 60) {
+    if (!this.screen || inp.capturePad || inp.captureCallback) return;
+    if (inp.device !== 'pad') { if (this._padFocus && !this._keyNav) { this._padFocus.classList.remove('padsel'); this._padFocus = null; } return; }
+    this._keyNav = false;
+    // Der allererste Druck macht nur die Auswahl sichtbar
+    const fresh = !this._padFocus;
+    if (!this._ensure()) return;
+    if (fresh) return;
+    if (inp.nav) this._go(inp.nav);
+    if (Math.abs(inp.rs.y) > 0.05) for (const e of [this.screen, ...this.screen.querySelectorAll('*')]) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += inp.rs.y * 900 * dt; break; }
+    if (inp.padHit(4)) this._tab(-1);
+    if (inp.padHit(5)) this._tab(1);
+    // Knöpfe erst verbrauchen, dann auslösen: Der Druck darf im Spiel nicht noch einmal zählen
+    if (inp.padPressed('interact') || inp.padHit(0)) { inp.prevPadButtons[0] = true; inp.consume('interact'); this._ok(); return; }
+    if (inp.padHit(1)) { inp.prevPadButtons[1] = true; this._back(); }
+  }
+  _keyMenu(e) {
+    const g = this.game; if (!this.screen || g.mode === 'play' || g.mode === 'loading') return;
+    if (e.code === 'Escape' && g.mode !== 'paused') { this._back(); return; }
+    if (e.code === 'Escape' && this.root.querySelector('[data-a=back]')) { this._back(); return; }
+    const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code]; if (!d) return;
+    if (!((d === 'left' || d === 'right') && /INPUT|SELECT/.test(document.activeElement?.tagName || ''))) e.preventDefault();
+    this._keyNav = true;
+    if (!this._padFocus || !this._padFocus.isConnected) this._ensure();
+    // In Reglern und Auswahlfeldern verstellt der Browser mit ← → schon selbst
+    else if ((d === 'left' || d === 'right') && /INPUT|SELECT/.test(document.activeElement?.tagName || '')) return;
+    else this._go(d);
+  }
+  // Controller an- oder abgesteckt: offene Controller-Seite neu zeichnen
+  padChanged() { if (this.screen && this.screen.dataset.padpage) this._redraw(); }
   hideAll() { this.root.innerHTML = ''; this.root.className = 'menu'; this.screen = null; }
   _set(el, cls = '') { this.root.innerHTML = ''; this.root.className = 'menu show ' + cls; this.root.appendChild(el); this.screen = el; }
 
@@ -69,7 +139,7 @@ export class Menu {
         <button data-a="credits">Mitwirkende</button>
         <button data-a="quit">Spiel verlassen</button>
       </nav>
-      <div class="hint">Kopfhörer empfohlen · ${g.input.touchMode ? 'Touch-Steuerung, Tastatur oder Gamepad' : 'Maus &amp; Tastatur oder Gamepad'} · Speichert automatisch</div>
+      <div class="hint">Kopfhörer empfohlen · ${g.input.touchMode ? 'Touch-Steuerung, Tastatur oder Controller' : 'Maus &amp; Tastatur oder Xbox-Controller'} · Speichert automatisch</div>
     </div>`);
     el.addEventListener('click', (e) => {
       const a = e.target.closest('button')?.dataset.a; if (!a) return;
@@ -194,15 +264,23 @@ export class Menu {
   // ---------------- Einstellungen ----------------
   showSettings(back) {
     const g = this.game, s = g.settings;
-    const tab = this._tab || 'ctrl';
+    const tab = this._tabId || 'ctrl';
+    this._redraw = () => this.showSettings(back);
     const slider = (k, label, min, max, step, fmt = (v) => v) => `<label class="set"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><em>${fmt(s[k])}</em></label>`;
     const check = (k, label) => `<label class="set chk"><span>${label}</span><input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     const select = (k, label, opts) => `<label class="set"><span>${label}</span><select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(s[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     const pct = (v) => Math.round(v * 100) + ' %';
     let body = '';
     if (tab === 'ctrl') {
-      body = slider('sensitivity', 'Mausempfindlichkeit', 0.2, 3, 0.05, (v) => Number(v).toFixed(2)) + check('invertY', 'Y-Achse invertieren') + check('crouchToggle', 'Ducken umschalten (statt halten)') +
+      body = slider('sensitivity', 'Mausempfindlichkeit', 0.2, 3, 0.05, (v) => Number(v).toFixed(2)) + slider('aimSens', 'Tempo beim Zielen', 0.3, 1.2, 0.05, pct) + check('rawMouse', 'Rohe Mausdaten (ohne Zeigerbeschleunigung)') + check('invertY', 'Y-Achse invertieren') + check('crouchToggle', 'Ducken umschalten (statt halten)') +
         `<h4>Tastenbelegung <button class="mini" data-a="resetkeys">Standard</button></h4><div class="binds">${Object.keys(ACTION_NAMES).map((a) => `<div class="bind"><span>${ACTION_NAMES[a]}</span><button data-bind="${a}">${(s.bindings[a] || []).map((c) => Input.keyLabel(c)).join(' / ')}</button></div>`).join('')}</div>`;
+    } else if (tab === 'pad') {
+      const I = g.input, p = I.pad;
+      const state = I.padBlocked ? '<b class="bad">Gesperrt:</b> Dieses eingebettete Fenster lässt keinen Controller zu. Öffne das Spiel in einem eigenen Tab oder als Datei.'
+        : p ? `<b class="ok">Verbunden:</b> ${Input.padName(p.id)}` : 'Kein Controller erkannt. Verbinden (USB oder Bluetooth) und <b>einmal einen Knopf drücken</b>.';
+      body = `<p class="small padstate">${state}</p>` + slider('padSens', 'Umsehen', 0.3, 2.5, 0.05, (v) => Number(v).toFixed(2)) + slider('aimSens', 'Tempo beim Zielen', 0.3, 1.2, 0.05, pct) + check('padAssist', 'Zielhilfe') + check('vibration', 'Vibration') + check('invertY', 'Y-Achse invertieren') + check('padSwap', 'Sticks tauschen') +
+        `<h4>Knopfbelegung <button class="mini" data-a="resetpad">Standard</button></h4><p class="small">${padGlyph('ls')} Laufen (leicht drücken = schleichen) &nbsp; ${padGlyph('rs')} Umsehen &nbsp; ${padGlyph(12)} Lampe &nbsp; ${padGlyph(13)} Heilen</p>
+        <div class="binds">${Object.keys(PAD_ACTIONS).map((a) => `<div class="bind"><span>${PAD_ACTIONS[a]}</span><button data-pad="${a}">${padGlyph(s.pad[a])}</button></div>`).join('')}</div>`;
     } else if (tab === 'gfx') {
       body = select('quality', 'Grafikqualität', [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']]) + slider('renderScale', 'Auflösung (Renderskalierung)', 0.5, 1, 0.05, pct) + check('autoRes', 'Auflösung automatisch anpassen (flüssiger)') + slider('fov', 'Sichtfeld', 60, 95, 1, (v) => v + '°') +
         slider('brightness', 'Helligkeit', 0.7, 1.6, 0.02, pct) + check('bloom', 'Leuchteffekte (Bloom)') + check('grain', 'Filmkörnung') + `<label class="set"><span>Vollbild</span><button class="mini" data-a="fs">${document.fullscreenElement ? 'Beenden' : 'Aktivieren'}</button></label>`;
@@ -213,19 +291,20 @@ export class Menu {
         check('subtitles', 'Untertitel') + select('subtitleSize', 'Untertitelgröße', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß']]);
     }
     const el = h(`<div class="panel settings"><h2>Einstellungen</h2>
-      <div class="tabs">${[['ctrl', 'Steuerung'], ['gfx', 'Grafik'], ['audio', 'Audio'], ['acc', 'Komfort']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'sel' : ''}">${n}</button>`).join('')}</div>
+      <div class="tabs">${[['ctrl', g.input.touchMode ? 'Steuerung' : 'Maus &amp; Tasten'], ['pad', 'Controller'], ['gfx', 'Grafik'], ['audio', 'Audio'], ['acc', 'Komfort']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'sel' : ''}">${n}</button>`).join('')}</div>
       <div class="body">${body}</div><div class="row"><button data-a="back">Zurück</button></div></div>`);
+    if (tab === 'pad') el.dataset.padpage = '1';
     el.addEventListener('input', (e) => {
       const k = e.target.dataset.k; if (!k) return;
       const v = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? parseFloat(e.target.value) : e.target.value;
       s[k] = v;
       const em = e.target.parentElement.querySelector('em');
-      if (em) em.textContent = k === 'sensitivity' ? Number(v).toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + ' %';
+      if (em) em.textContent = k === 'sensitivity' || k === 'padSens' ? Number(v).toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + ' %';
       if (k === 'quality') g.setQuality(v);
       g.applySettings();
     });
     el.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-tab]'); if (t) { this._tab = t.dataset.tab; this.showSettings(back); return; }
+      const t = e.target.closest('[data-tab]'); if (t) { this._tabId = t.dataset.tab; this.showSettings(back); return; }
       const b = e.target.closest('[data-bind]');
       if (b) {
         b.textContent = '… Taste drücken'; b.classList.add('wait');
@@ -235,8 +314,20 @@ export class Menu {
         });
         return;
       }
+      const pb = e.target.closest('[data-pad]');
+      if (pb) {
+        if (!g.input.pad) { pb.textContent = 'kein Controller'; return; }
+        pb.textContent = '… Knopf drücken'; pb.classList.add('wait');
+        g.input.captureNextPad((i) => {
+          // Doppelbelegung vermeiden: Die bisherige Aktion dieses Knopfs bekommt den alten Knopf
+          if (i !== null && i < 12) { const act = pb.dataset.pad, old = s.pad[act], other = Object.keys(s.pad).find((k) => s.pad[k] === i); if (other) s.pad[other] = old; s.pad[act] = i; g.applySettings(); }
+          this.showSettings(back);
+        });
+        return;
+      }
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'back') back();
+      if (a === 'resetpad') { s.pad = { ...DEFAULT_PAD }; g.applySettings(); this.showSettings(back); }
       if (a === 'resetkeys') { s.bindings = JSON.parse(JSON.stringify(DEFAULT_BINDINGS)); g.applySettings(); this.showSettings(back); }
       if (a === 'fs') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); setTimeout(() => this.showSettings(back), 300); }
     });
@@ -264,9 +355,24 @@ export class Menu {
     this._set(el, 'overlay');
   }
   showHelp() {
-    const g = this.game, L = (a) => g.input.label(a);
+    const g = this.game, L = (a) => g.input.key(a), G = padGlyph, m = g.settings.pad;
+    this._redraw = () => this.showHelp();
     const tail = `<p class="small">Zombies hören Schritte, Türen und Würfe, sehen Bewegung und Licht. Im Dunkeln und geduckt bist du schwer zu sehen. Verstecke helfen – aber nicht immer. Fundstücke leuchten auf: Munition gelb, Heilmittel grün.</p><div class="row"><button data-a="back">Zurück</button></div></div>`;
-    const el = h(g.input.touchMode ? `<div class="panel help"><h2>Steuerung</h2><div class="grid">
+    const el = h(g.input.device === 'pad' ? `<div class="panel help"><h2>Steuerung – Controller</h2><div class="grid">
+      <span>Laufen (leicht drücken = langsam und leise)</span><b>${G('ls')}</b>
+      <span>Umsehen</span><b>${G('rs')}</b>
+      <span>Rennen an/aus (begrenzte Ausdauer)</span><b>${G(m.sprint)} drücken</b>
+      <span>Schnelle Wende (180°)</span><b>${G(m.turn)} drücken</b>
+      <span>Benutzen · Tür · Verstecken · Klettern</span><b>${G(m.interact)}</b>
+      <span>Ducken · im Versteck: Atem anhalten</span><b>${G(m.crouch)}</b>
+      <span>Zielen · Schießen · Nachladen</span><b>${G(m.aim)} · ${G(m.fire)} · ${G(m.reload)}</b>
+      <span>Flasche werfen (Ablenkung)</span><b>${G(m.fire)}</b>
+      <span>Taschenlampe · Heilen</span><b>${G(m.flashlight)} ${G(12)} · ${G(m.heal)} ${G(13)}</b>
+      <span>Smartphone · Karte</span><b>${G(m.phone)} · ${G(m.map)}</b>
+      <span>Losreißen, wenn gepackt</span><b>${G('ls')} schnell links/rechts · mit Skalpell: ${G(m.fire)}</b>
+      <span>Lautlos ausschalten (Skalpell, von hinten)</span><b>${G(m.interact)}</b>
+      <span>Pause</span><b>${G(m.pause)}</b>
+    </div>` + tail : g.input.touchMode ? `<div class="panel help"><h2>Steuerung</h2><div class="grid">
       <span>Bewegen · Rennen</span><b>linke Hälfte: Stick · ganz nach außen schieben</b>
       <span>Umsehen</span><b>rechte Hälfte: wischen</b>
       <span>Schnelle Wende (180°)</span><b>Doppeltipp auf die rechte Hälfte</b>
@@ -291,10 +397,10 @@ export class Menu {
       <span>Smartphone</span><b>${L('phone')}</b>
       <span>Taschenlampe</span><b>${L('flashlight')}</b>
       <span>Heilen</span><b>${L('heal')}</b>
-      <span>Gegenstand werfen (Ablenkung)</span><b>${L('throw')}</b>
+      <span>Gegenstand werfen (Ablenkung)</span><b>${L('throw')} · ${L('fire')}</b>
       <span>Glock: zielen · schießen · nachladen</span><b>${L('aim')} · ${L('fire')} · ${L('reload')}</b>
       <span>Schnelle Wende (180°)</span><b>${L('turn')}</b>
-      <span>Karte (Smartphone-App)</span><b>${L('phone')} → Karte</b>
+      <span>Karte</span><b>${L('map')}</b>
       <span>Losreißen, wenn gepackt</span><b>${L('left')} / ${L('right')} abwechselnd · mit Skalpell: ${L('fire')}</b>
       <span>Lautlos ausschalten (Skalpell, von hinten)</span><b>${L('interact')}</b>
     </div>` + tail);
@@ -325,7 +431,7 @@ export class Menu {
     return new Promise((resolve) => {
       const pages = e.pages(g.state.flags, g);
       let i = 0;
-      const el = h(`<div class="ending"><div class="ending-inner"><small class="etitle">ENDE · ${e.title.toUpperCase()}</small><div class="page"></div><div class="next">[Klick / E] weiter</div></div></div>`);
+      const el = h(`<div class="ending"><div class="ending-inner"><small class="etitle">ENDE · ${e.title.toUpperCase()}</small><div class="page"></div><div class="next">${g.input.either('[Klick / E] weiter', padGlyph(0) + ' weiter')}</div></div></div>`);
       const page = el.querySelector('.page');
       const show = () => {
         if (i >= pages.length) { finish(); return; }

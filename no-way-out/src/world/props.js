@@ -3,23 +3,20 @@
 // Versteckmöglichkeiten, Lichter und Interaktionen.
 import * as THREE from 'three';
 import { getMat, colorMat, emissiveMat, screenMat, signMat } from '../render/materials.js';
+import { bevelBox, tubeGeo, softBox, rockGeo, latheGeo } from './shapes.js';
+import { modelGeo, modelMat, modelSize, hasModel } from '../render/models.js';
 
 export const PROPS = {};
 
 // ---------- Geometrie-Helfer ----------
 export function boxGeo(w, h, d, uvs = 1) {
+  if (uvs) return bevelBox(w, h, d, uvs);
   const g = new THREE.BoxGeometry(w, h, d);
   const uv = g.attributes.uv;
-  if (!uvs) {
+  {
     // Schilder/Bildschirme: Textur genau einmal auf Vorder- und Rückseite. Die schmalen Kanten bekommen
     // einen Punkt aus der Ecke (Hintergrundfarbe), sonst erscheint dort die Schrift als gestauchter Streifen.
     for (let i = 0; i < 16; i++) uv.setXY(i, 0.01, 0.01);
-    return g;
-  }
-  const spans = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
-    const i = f * 4 + k;
-    uv.setXY(i, uv.getX(i) * spans[f][0] / uvs, uv.getY(i) * spans[f][1] / uvs);
   }
   return g;
 }
@@ -31,6 +28,9 @@ function place(g, x, y, z, rx = 0, ry = 0, rz = 0) {
   return g;
 }
 
+const NONE = new THREE.Object3D(), tintC = new THREE.Color();
+// Eckpunkte einfärben (für paintMat)
+const tint = (g, hex) => { tintC.set(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = tintC.r; a[i * 3 + 1] = tintC.g; a[i * 3 + 2] = tintC.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 export class PropCtx {
   constructor(o = {}) {
     this.o = o;
@@ -42,43 +42,75 @@ export class PropCtx {
     this.interacts = [];
     this.flags = [];      // zusätzliche Zellmarkierungen
     this.sounds = [];
+    this.mute = 0;        // > 0: nur Kollision, Verstecke, Lichter und Auslöser sammeln (Zeichnung kommt aus propmodels.js)
+    this.theme = 'hospital';
   }
   m(mat) { return typeof mat === 'string' ? getMat(mat) : mat; }
   // Quader, Mittelpunkt (x, y, z)
   box(w, h, d, mat, x, y, z, r = {}) {
+    if (this.mute) return NONE;
     // Beschriftete Flächen (Schilder, Bildschirme) nicht kacheln, sondern einpassen
     const fit = typeof mat !== 'string' && mat && /^(sign|screen):/.test(mat.name || '');
     const g = place(boxGeo(w, h, d, fit ? 0 : (r.uvs || 1)), x, y, z, r.rx || 0, r.ry || 0, r.rz || 0);
     if (r.dyn) { const mesh = new THREE.Mesh(g, this.m(mat)); mesh.castShadow = true; mesh.receiveShadow = true; r.dyn.add(mesh); return mesh; }
+    if (r.hex !== undefined) tint(g, r.hex);
     this.parts.push({ geo: g, mat });
     return g;
   }
   cyl(rt, rb, h, mat, x, y, z, r = {}) {
+    if (this.mute) return NONE;
     const g = place(new THREE.CylinderGeometry(rt, rb, h, r.seg || 10, 1, !!r.open), x, y, z, r.rx || 0, r.ry || 0, r.rz || 0);
     if (r.dyn) { const mesh = new THREE.Mesh(g, this.m(mat)); mesh.castShadow = true; r.dyn.add(mesh); return mesh; }
+    if (r.hex !== undefined) tint(g, r.hex);
     this.parts.push({ geo: g, mat });
     return g;
   }
   sphere(rad, mat, x, y, z, r = {}) {
+    if (this.mute) return NONE;
     const g = new THREE.SphereGeometry(rad, r.seg || 10, r.segH || 8);
     if (r.sx || r.sy || r.sz) g.scale(r.sx || 1, r.sy || 1, r.sz || 1);
     place(g, x, y, z, r.rx || 0, r.ry || 0, r.rz || 0);
     if (r.dyn) { const mesh = new THREE.Mesh(g, this.m(mat)); mesh.castShadow = true; r.dyn.add(mesh); return mesh; }
+    if (r.hex !== undefined) tint(g, r.hex);
     this.parts.push({ geo: g, mat });
     return g;
   }
   plane(w, h, mat, x, y, z, r = {}) {
+    if (this.mute) return NONE;
     const g = place(new THREE.PlaneGeometry(w, h), x, y, z, r.rx || 0, r.ry || 0, r.rz || 0);
     if (r.dyn) { const mesh = new THREE.Mesh(g, this.m(mat)); r.dyn.add(mesh); return mesh; }
+    if (r.hex !== undefined) tint(g, r.hex);
     this.parts.push({ geo: g, mat });
     return g;
   }
+  // Fertige Geometrie einsetzen (r.dyn: bewegliches Teil einer Gruppe)
+  geo(g, mat, x = 0, y = 0, z = 0, r = {}) {
+    if (this.mute) return NONE;
+    if (r.s) g.scale(...(r.s.length ? r.s : [r.s, r.s, r.s]));
+    place(g, x, y, z, r.rx || 0, r.ry || 0, r.rz || 0);
+    if (r.dyn) { const mesh = new THREE.Mesh(g, this.m(mat)); mesh.castShadow = true; mesh.receiveShadow = true; r.dyn.add(mesh); return mesh; }
+    if (r.hex !== undefined) tint(g, r.hex);
+    this.parts.push({ geo: g, mat }); return g;
+  }
+  tube(pts, rad, mat, o = {}) { return this.geo(tubeGeo(pts, rad, o), mat, 0, 0, 0, o); }
+  soft(w, h, d, mat, x, y, z, o = {}) { return this.geo(softBox(w, h, d, o), mat, x, y, z, o); }
+  rock(s, mat, x, y, z, o = {}) { return this.geo(rockGeo(s, o.seed || (x * 7 + z * 13 + s * 91) % 17, o.flat), mat, x, y, z, o); }
+  lathe(pts, mat, x, y, z, o = {}) { return this.geo(latheGeo(pts, o.seg), mat, x, y, z, o); }
+  // 3D-Modell einsetzen: r.s = Maßstab oder r.w/h/d = Zielmaß in Metern. Ergebnis null, wenn es (noch) nicht geladen ist
+  model(name, x = 0, y = 0, z = 0, r = {}) {
+    if (this.mute) return NONE;
+    if (!hasModel(name)) return null;
+    const b = modelGeo(name, r.lo); if (!b) return null; const [w, h, d] = modelSize(name), k = r.s ?? (r.h ? r.h / h : r.w ? r.w / w : r.d ? r.d / d : 1), g = b.clone();
+    const sx = r.w ? r.w / w : k, sy = r.h ? r.h / h : k, sz = r.d ? r.d / d : k; g.scale(sx, sy, sz);
+    if (Math.abs(sx - sy) > 0.01 || Math.abs(sz - sy) > 0.01) g.normalizeNormals();
+    return this.geo(g, modelMat(name, r.mat || {}), x, y, z, { ...r, s: null });
+  }
   col(x0, z0, x1, z1, y0, y1, f = {}) { this.colliders.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), y0, y1, ...f }); }
   colBox(w, d, h, f = {}, cx = 0, cz = 0) { this.col(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 0, h, f); }
-  group() { const g = new THREE.Group(); this.dyn.push(g); return g; }
+  group() { const g = new THREE.Group(); if (!this.mute) this.dyn.push(g); return g; }
 }
 
-const rngFrom = (o) => { let s = Math.floor((o.seed ?? ((o.x || 0) * 73 + (o.z || 0) * 151)) * 9301 + 49297) % 233280; return () => (s = (s * 9301 + 49297) % 233280) / 233280; };
+export const rngFrom = (o) => { let s = Math.floor((o.seed ?? ((o.x || 0) * 73 + (o.z || 0) * 151)) * 9301 + 49297) % 233280; return () => (s = (s * 9301 + 49297) % 233280) / 233280; };
 
 // ================= Krankenhaus =================
 PROPS.bed = (c, o) => {

@@ -91,8 +91,15 @@ export const DEFAULT_SETTINGS = {
   subtitles: true,
   subtitleSize: 'm',
   crouchToggle: true,
+  rawMouse: true,         // Mausdaten ohne Zeigerbeschleunigung (genaueres Zielen)
+  aimSens: 0.65,          // Umsehen beim Zielen, relativ zur normalen Geschwindigkeit
+  padSens: 1.0,           // Controller: Umsehen
+  padAssist: true,        // Controller: Zielhilfe
+  padSwap: false,         // Controller: Sticks tauschen
+  vibration: true,        // Controller: Vibration
   difficulty: 'normal',
   bindings: null,         // wird aus DEFAULT_BINDINGS befüllt
+  pad: null,              // wird aus DEFAULT_PAD befüllt
 };
 
 export const DEFAULT_BINDINGS = {
@@ -105,6 +112,7 @@ export const DEFAULT_BINDINGS = {
   interact: ['KeyE', 'Enter'],
   vault: ['Space'],
   phone: ['KeyQ', 'Tab'],
+  map: ['KeyM'],
   flashlight: ['KeyF'],
   heal: ['KeyH'],
   throw: ['KeyG'],
@@ -118,8 +126,16 @@ export const DEFAULT_BINDINGS = {
 export const ACTION_NAMES = {
   forward: 'Vorwärts', back: 'Rückwärts', left: 'Links', right: 'Rechts',
   sprint: 'Rennen', crouch: 'Schleichen / Ducken', interact: 'Interagieren',
-  vault: 'Klettern / Atem anhalten', phone: 'Smartphone', flashlight: 'Taschenlampe',
+  vault: 'Klettern / Atem anhalten', phone: 'Smartphone', map: 'Karte', flashlight: 'Taschenlampe',
   heal: 'Heilen', throw: 'Werfen', fire: 'Schießen', aim: 'Zielen', reload: 'Nachladen', turn: 'Schnelle Wende (180°)', pause: 'Pause',
+};
+
+// Xbox-Controller: Aktion → Knopfnummer (0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Ansicht, 9 Menü, 10 L-Stick, 11 R-Stick).
+// Laufen/Umsehen liegen auf den Sticks, das Steuerkreuz hat Lampe (oben) und Heilen (unten) als zweite Belegung.
+export const DEFAULT_PAD = { interact: 0, crouch: 1, reload: 2, phone: 3, flashlight: 4, heal: 5, aim: 6, fire: 7, map: 8, pause: 9, sprint: 10, turn: 11 };
+export const PAD_ACTIONS = {
+  interact: 'Benutzen · Tür · Klettern', crouch: 'Ducken · im Versteck: Atem anhalten', aim: 'Zielen', fire: 'Schießen · Flasche werfen · Skalpell',
+  reload: 'Nachladen', heal: 'Heilen', flashlight: 'Taschenlampe', phone: 'Smartphone', map: 'Karte', sprint: 'Rennen (an/aus)', turn: 'Schnelle Wende (180°)', pause: 'Pause',
 };
 
 const SKEY = 'nwo.settings.v1';
@@ -129,6 +145,7 @@ export function loadSettings() {
   try { s = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { s = {}; }
   const out = { ...DEFAULT_SETTINGS, ...s };
   out.bindings = { ...JSON.parse(JSON.stringify(DEFAULT_BINDINGS)), ...(s.bindings || {}) };
+  out.pad = { ...DEFAULT_PAD, ...(s.pad || {}) };
   // Ältere Spielstände: Linksklick war Werfen, jetzt Schießen
   if (s.bindings && s.bindings.throw && !s.bindings.fire) out.bindings.throw = s.bindings.throw.filter((k) => k !== 'Mouse0');
   return out;

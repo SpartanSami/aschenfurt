@@ -544,6 +544,7 @@ class MusicDirector {
     if (hb > 0 && t >= this.nextHB) {
       const rate = hidden ? 0.75 : 0.62;
       this.a.play('heartbeat', { vol: Math.min(1, hb) * 0.75, reverb: false });
+      game.input.rumble(0.22 * Math.min(1, hb), 0, 90); setTimeout(() => game.input.rumble(0.14 * Math.min(1, hb), 0, 70), 220);
       this.nextHB = t + rate;
     } else if (hb <= 0) this.nextHB = Math.max(this.nextHB, t);
     // Bass-Ostinato

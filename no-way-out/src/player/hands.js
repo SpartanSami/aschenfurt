@@ -78,7 +78,7 @@ export class Hands {
     const frame = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.3, metalness: 0.9 }), black = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.12, metalness: 0.1 });
     g.add(new THREE.Mesh(new RoundedBoxGeometry(0.0745, 0.1525, 0.0088, 4, 0.0042), frame));
     const glass = new THREE.Mesh(new RoundedBoxGeometry(0.0715, 0.1495, 0.0012, 3, 0.0006), black); glass.position.z = 0.0041; g.add(glass);
-    this.screenTex = new THREE.CanvasTexture(canvas); this.screenTex.colorSpace = THREE.SRGBColorSpace; this.screenTex.anisotropy = 4;
+    this.screenTex = new THREE.CanvasTexture(canvas); this.screenTex.colorSpace = THREE.SRGBColorSpace; this.screenTex.anisotropy = 8;
     // Bildschirm mit runden Ecken
     const w = 0.0344, h = 0.0725, r = 0.006, s = new THREE.Shape(); s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
     const sg = new THREE.ShapeGeometry(s, 5), sp = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < sp.count; i++) uv.setXY(i, sp.getX(i) / (2 * w) + 0.5, sp.getY(i) / (2 * h) + 0.5);
@@ -138,7 +138,8 @@ export class Hands {
     this.lagX = damp(clamp(this.lagX + dy * 0.05, -0.016, 0.016), 0, 9, dt); this.lagY = damp(clamp(this.lagY - dp * 0.05, -0.012, 0.012), 0, 9, dt);
     // Telefonhaltung
     let lt, lr;
-    if (phoneOpen) { lt = V(-0.075, -0.125, -0.27); lr = [-0.06, 0.14, 0.02]; }
+    // Geöffnet kommt das Telefon ganz ins Bild und so nah, dass alles lesbar ist
+    if (phoneOpen) { lt = V(-0.088, -0.0745, -0.207); lr = [-0.03, 0.1, 0.012]; }
     else if (call) { lt = V(-0.225, -0.245, -0.38); lr = [-0.12, 0.42, 0.1]; }
     else if (this.flashlightOn) { lt = V(-0.212, -0.248, -0.44); lr = [-0.4, 0.3, 0.12]; }
     else { lt = V(-0.27, -0.5, -0.36); lr = [-0.9, 0.2, 0.1]; }
@@ -156,7 +157,7 @@ export class Hands {
     this.screenTex.needsUpdate = game.phone.dirtyTex || false;
     game.phone.dirtyTex = false;
     // Als Taschenlampe ist der Bildschirm abgedunkelt, damit er nicht blendet
-    const dim = phoneOpen || call ? 1 : 0.34; this._dim = damp(this._dim ?? 1, dim, 8, dt); this.screenMat.color.setScalar(this._dim);
+    const dim = phoneOpen ? 1.5 : call ? 1.1 : 0.34; this._dim = damp(this._dim ?? 1, dim, 8, dt); this.screenMat.color.setScalar(this._dim);
     this.halo.material.opacity = damp(this.halo.material.opacity, this.flashlightOn && !phoneOpen ? 0.5 : 0, 12, dt);
     const freeLeft = (x, y, z, rx, ry = 0, rz = 0) => { this.left.position.set(x, y, z); this.left.rotation.set(rx, ry, rz); this.left.visible = true; this.lPhone.visible = false; this.lOpen.visible = true; };
 

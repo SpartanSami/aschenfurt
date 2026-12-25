@@ -347,7 +347,7 @@ export default {
         await c.wait(1.5);
         c.msg('unknown', 'UNBEKANNT', 'Der Frischmarkt ist voll. Sie stehen zwischen den Regalen. Wirf etwas – sie folgen dem Lärm. Anlieferung: hinten rechts.');
         c.objective('Durch den Frischmarkt zur Anlieferung (Ostwand). Lenke sie mit Würfen ab.');
-        g.hud.toast(`<kbd>${g.input.label('throw')}</kbd> Werfen · Flaschen und Dosen locken Infizierte an den Aufschlagort`);
+        g.hud.toast(`${g.input.key('throw')} Werfen · Flaschen und Dosen locken Infizierte an den Aufschlagort`);
       },
     },
     // ---------- Anlieferung ----------
@@ -374,7 +374,7 @@ export default {
         for (const id of ['s1', 's2', 's3', 's4', 's5', 's7', 's8', 's9']) { const z = c.zombie(id); if (z) z.forceChase(); }
         c.wake('s6', 'chase');
         c.objective('Das Tor fährt hoch … halte durch! Schließ die Tür zum Markt.');
-        g.hud.toast(`Tür schließen (<kbd>${g.input.label('interact')}</kbd>) hält sie kurz auf`);
+        g.hud.toast(`Tür schließen (${g.input.key('interact')}) hält sie kurz auf`);
         for (const n of [c.npc('mine'), c.npc('ilyas')]) if (n && n.pos.x < 69.5) n.teleport(n.id === 'mine' ? 75.5 : 76.5, 8.4);
         await c.wait(7 * g.difficulty.chaseTime);
         c.stopLoop('gate_klaxon', 0.5);

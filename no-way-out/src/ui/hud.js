@@ -70,12 +70,12 @@ export class HUD {
     if (text) { this.obj.classList.remove('show'); void this.obj.offsetWidth; this.obj.classList.add('show'); this.objT = 7; }
   }
   notify(from, text) {
-    this.notif.innerHTML = `<b>📱 ${from}</b><span>${text}</span><small>${this.game.input.touchMode ? 'antippen zum Lesen' : '[' + this.game.input.label('phone') + '] Telefon'}</small>`;
+    this.notif.innerHTML = `<b>📱 ${from}</b><span>${text}</span><small>${this.game.input.touchMode ? 'antippen zum Lesen' : this.game.input.key('phone') + ' Telefon'}</small>`;
     this.notif.classList.add('show'); this.notifT = 5;
   }
   callBanner(name) {
     if (!name) { this.callEl.classList.remove('show'); return; }
-    this.callEl.innerHTML = `<b>📞 Eingehender Anruf</b><span>${name}</span><small>${this.game.input.touchMode ? 'antippen zum Annehmen' : '[' + this.game.input.label('interact') + '] annehmen'}</small>`;
+    this.callEl.innerHTML = `<b>📞 Eingehender Anruf</b><span>${name}</span><small>${this.game.input.touchMode ? 'antippen zum Annehmen' : this.game.input.key('interact') + ' annehmen'}</small>`;
     this.callEl.classList.add('show');
   }
   saved() { this.saveEl.classList.add('show'); this.saveT = 2.5; }
@@ -112,7 +112,7 @@ export class HUD {
       this.choiceEl.innerHTML = `<h3>${title}</h3>`;
       const list = el('div', 'opts', this.choiceEl);
       const buttons = options.map((o, i) => {
-        const b = el('button', 'opt' + (i === 0 ? ' sel' : ''), list, `<span>${i + 1}</span>${o.text}${o.hint ? `<small>${o.hint}</small>` : ''}`);
+        const b = el('button', 'opt' + (i === 0 ? ' sel' : ''), list, `<span><u class="k-kbm">${i + 1}</u></span>${o.text}${o.hint ? `<small>${o.hint}</small>` : ''}`);
         b.onclick = () => done(o.id);
         b.onmouseenter = () => select(i);
         return b;
@@ -138,8 +138,8 @@ export class HUD {
 
   qteShow(progress, timeLeft, blade = 0) {
     if (progress == null) { this.qte.classList.remove('show'); return; }
-    const L = this.game.input.label('left'), R = this.game.input.label('right');
-    this.qte.innerHTML = `<b>LOSREISSEN!</b><span>[${L}] [${R}] abwechselnd drücken${blade && !this.game.input.touchMode ? ` · [${this.game.input.label('fire')}] Skalpell` : ''}</span><div class="bar"><div style="width:${Math.min(100, progress * 100)}%"></div></div><div class="time"><div style="width:${Math.max(0, timeLeft * 100)}%"></div></div>`;
+    const I = this.game.input;
+    this.qte.innerHTML = `<b>LOSREISSEN!</b><span>${I.touchMode && I.device !== 'pad' ? '◀ ▶ abwechselnd drücken' : I.either(`${I.key('left')}${I.key('right')} abwechselnd drücken`, `${I.key('left')} schnell nach links und rechts`)}${blade && !(I.touchMode && I.device !== 'pad') ? ` · ${I.key('fire')} Skalpell` : ''}</span><div class="bar"><div style="width:${Math.min(100, progress * 100)}%"></div></div><div class="time"><div style="width:${Math.max(0, timeLeft * 100)}%"></div></div>`;
     this.qte.classList.add('show');
   }
 
@@ -155,10 +155,15 @@ export class HUD {
     let txt = null;
     if (t && p.mode === 'normal' && !g.phone.isOpen()) {
       const pr = t.prompt ? t.prompt() : null;
-      if (pr) txt = `<kbd>${g.input.label('interact')}</kbd> ${pr}${t.hold ? ' <small>(halten)</small>' : ''}`;
+      if (pr) txt = `${g.input.key('interact')} ${pr}${t.hold ? ' <small>(halten)</small>' : ''}`;
     }
-    if (p.mode === 'hidden') txt = `<kbd>${g.input.label('interact')}</kbd> Versteck verlassen &nbsp; <kbd>${g.input.label('breath')}</kbd> ${g.input.touchMode ? 'halten = Atem anhalten' : 'Atem anhalten'}`;
-    if (p.carry && p.mode === 'normal' && !txt) txt = `<kbd>${g.input.label('throw')}</kbd> Werfen`;
+    if (p.mode === 'hidden') txt = `${g.input.key('interact')} Versteck verlassen &nbsp; ${g.input.key('breath')} halten = Atem anhalten`;
+    if (p.carry && p.mode === 'normal' && !txt) txt = `${g.input.touchMode ? g.input.key('throw') : g.input.key('fire')} Werfen`;
+    // Vor einem Hindernis, über das Sami klettern kann (nicht bei jedem Bild prüfen; auf Touch-Geräten zeigt es der große Knopf)
+    if (!txt && p.mode === 'normal' && !g.input.touchMode && !g.phone.isOpen()) {
+      if ((this._vT = (this._vT || 0) - dt) <= 0) { this._vT = 0.12; this._canV = p.canVault(); }
+      if (this._canV) txt = `${g.input.key('vault')} Klettern`;
+    }
     if (txt !== this._lastPrompt) { this.prompt.innerHTML = txt || ''; this.prompt.classList.toggle('show', !!txt); this._lastPrompt = txt; }
     // Halten-Ring
     const hp = t && t.hold ? p.holdT / t.hold : 0;

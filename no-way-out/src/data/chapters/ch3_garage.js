@@ -80,7 +80,7 @@ export default {
     carRow(L, [59.4, 62.0, null, 67.2, 69.8, null, 75.0, 77.6, null, 82.8, 85.4], 28.2, PI, { y: 1.5, alarms: [4], vans: [1] });
     carRow(L, [59.4, null, 64.6, 67.2, null, null, null, 77.6, 80.2, null, 85.4, 88.0], 33.0, 0, { y: 1.5, alarms: [7] });
     carRow(L, [59.4, 62.0, null, 67.2, 69.8, null, null, 82.8, null, 88.0], 44.4, 0, { y: 1.5, alarms: [1] });
-    L.prop('car', 75.0, 44.4, { rot: 0, y: 1.5, color: 0x7d8288, plate: 'VH-SY 17', id: 'samicar', prompt: 'Grauen Kombi durchsuchen' });
+    L.prop('car', 75.0, 44.4, { rot: 0, y: 1.5, color: 0x7d8288, plate: 'VH-SY 17', body: 'wagon', id: 'samicar', prompt: 'Grauen Kombi durchsuchen' });
     L.prop('concrete_barrier', 72.5, 38.4, { w: 2.4, rot: PI / 2 });
     L.prop('concrete_barrier', 84.5, 25.0, { w: 2.4, rot: 0.3 });
     L.prop('cone', 79.2, 46.2); L.prop('cone', 81.8, 46.3);

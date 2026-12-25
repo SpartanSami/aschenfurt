@@ -1,5 +1,5 @@
 // Tastenfeld für Codeschlösser und Tresore. Die Welt pausiert, solange es offen ist.
-// Bedienung: antippen/klicken, Zifferntasten + Enter + Rücktaste oder Gamepad (Steuerkreuz + A, B = zurück).
+// Bedienung: antippen/klicken, Zifferntasten + Enter + Rücktaste oder Controller (Steuerkreuz + A, X = löschen, B = zurück).
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
 const LABEL = { del: '⌫', ok: 'OK' };
 
@@ -21,7 +21,7 @@ export class Keypad {
   open(o) {
     this.game.phone.close();
     this.cur = { ...o, code: String(o.code), text: '', lockT: 0 };
-    this.sel = 4;
+    this.sel = 4; this._padShown = null;
     this.el.innerHTML = `<div class="keypad"><button class="kp-x" aria-label="Schließen">✕</button><h3>${o.title || 'Codeschloss'}</h3>
       <div class="kp-disp"><span class="kp-led"></span><b></b></div>
       <div class="kp-keys">${KEYS.map((k) => `<button data-k="${k}" class="${k === 'ok' ? 'ok' : k === 'del' ? 'del' : ''}">${LABEL[k] || k}</button>`).join('')}</div>
@@ -79,14 +79,18 @@ export class Keypad {
     for (let i = 0; i <= 9; i++) if (inp.rawPressed('Digit' + i) || inp.rawPressed('Numpad' + i)) this.press(String(i));
     if (inp.rawPressed('Backspace')) this.press('del');
     if (inp.rawPressed('Enter') || inp.rawPressed('NumpadEnter')) this.press('ok');
-    if (inp.rawPressed('Escape') || inp.padPressed('vault') || inp.pressed('phone')) { inp.consume('phone'); this.close(false); return; }
-    // Gamepad: Auswahl wandern lassen
-    if (inp.pad) {
-      let s = this.sel;
-      if (inp.padPressed('left')) s = s % 3 ? s - 1 : s + 2; if (inp.padPressed('right')) s = s % 3 === 2 ? s - 2 : s + 1;
-      if (inp.padPressed('forward')) s = (s + 9) % 12; if (inp.padPressed('back')) s = (s + 3) % 12;
-      if (s !== this.sel || !this._padShown) { this._padShown = true; this.sel = s; this.el.querySelectorAll('[data-k]').forEach((b, i) => b.classList.toggle('padsel', i === s)); }
+    if (inp.rawPressed('Escape') || inp.padPressed('crouch') || inp.pressed('phone')) { inp.consume('phone'); inp.consume('crouch'); this.close(false); return; }
+    // Controller: Steuerkreuz/Stick wählt, A drückt, X löscht
+    const padOn = inp.device === 'pad';
+    if (padOn !== this._padShown) { this._padShown = padOn; this._mark(); }
+    if (padOn) {
+      let s = this.sel; const d = inp.nav;
+      if (d === 'left') s = s % 3 ? s - 1 : s + 2; if (d === 'right') s = s % 3 === 2 ? s - 2 : s + 1;
+      if (d === 'up') s = (s + 9) % 12; if (d === 'down') s = (s + 3) % 12;
+      if (s !== this.sel) { this.sel = s; this._mark(); }
       if (inp.padPressed('interact')) this.press(KEYS[this.sel]);
+      if (inp.padHit(2)) this.press('del');
     }
   }
+  _mark() { this.el.querySelectorAll('[data-k]').forEach((b, i) => b.classList.toggle('padsel', this._padShown && i === this.sel)); }
 }

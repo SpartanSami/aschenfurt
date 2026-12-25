@@ -155,7 +155,7 @@ export class LightSystem {
       const dy = py == null ? 0 : Math.max(0, Math.abs(f.y - py) - 2);   // Lampen anderer Etagen zählen kaum
       if (dy > f.range + 6) continue;
       let score = (f.intensity * (0.3 + 0.7 * Math.max(f.cur, f.mode === 'broken' || f.mode === 'motion' ? 0.3 : 0))) / (1 + (d * d + dy * dy * 3) / (f.range * f.range));
-      if (!g.losLight(f.x, f.z, px, pz)) score *= 0.3;
+      if (!g.losLight(f.x, f.z, px, pz)) score *= this.vision && !this.vision.near(f.x, f.z, 2) ? 0.05 : 0.3;   // Lampen in nicht einsehbaren Räumen zuletzt
       cands.push({ f, score });
     }
     cands.sort((a, b) => b.score - a.score);
