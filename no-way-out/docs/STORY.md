@@ -52,7 +52,21 @@ Falsche Fährten: Dr. Arendt (bis Kap. 2), Mine (Nachrichten kommen, auch wenn s
 - **Notaufnahme (Kap. 1, Teil 2):** Das Triage-Protokoll zeigt, dass Dr. Brenner (NEXARA-Sicherheit) Meldungen an das Gesundheitsamt untersagt und Gebissene im Wartezimmer einsperren ließ.
 - **Pathologie (Kap. 1, Teil 2):** Totenscheine für Probanden der Phase I (darunter 009 – Elif) wurden vorab ausgestellt, Leichname sind nie eingegangen. Der tote Kurier R. Lenz sollte „Material 017“ sichern und den Probanden lebend am Kontrollpunkt Nord übergeben lassen. Das ist der erste Hinweis auf Brenners Extraktionsplan.
 - **Pumpwerk (Kap. 2, Teil 2):** Brenner ließ die Pumpen von Ebene U4 absichtlich ausgeschaltet, das Wasser soll Spuren aus Sektion C bedecken. Eine Bleistiftnotiz stammt von İlyas.
+- **Sektion C (Kap. 2, Teil 3):** Von außen zugeschweißt. Hier hielt NEXARA die Überschriebenen der Phase I. Jeden Morgen um fünf treten sie auf die Durchsage hin vom Glas zurück. Im Kryolabor taut **Proband 004, Jonas**, auf (der „Koloss“). Mine kannte ihn und hat seiner Frau geschrieben, er sei friedlich eingeschlafen.
+- **Hochhaus Nordring (Kap. 3, Teil 2):** Das Rolltor zur U3 braucht den Torschlüssel des Hausmeisters **Kowalski** (11. Stock, gebissen, bleibt hinter seiner Tür). Am Montag lag bei ihm ein anonymer Umschlag mit Geld und einem Zettel „für den, der nach dem Schlüssel fragt … Nach vorne“. Der letzte Rettungsflug erkennt Sami per Abgleich als Proband 017 und dreht auf Befehl ab: Den holt NEXARA am Kontrollpunkt Nord. Mine weicht der Frage aus, woher NEXARA den Weg kennt. Ein Gebissener an Bord bringt den Hubschrauber zum Absturz.
 - **Linden-Passage (Kap. 4, Teil 2):** NEXARA beschuldigt İlyas öffentlich im Fernsehen. Ein NEXARA-Handzettel sucht Sami mit Foto („nicht ansprechen“, Übergabe am Kontrollpunkt Nord). Mines Telefon klingelt, sie lehnt ab („die Klinik“). In Wahrheit ist es Brenner.
+
+## Tresore (freiwillig, Erfolg „Panzerknacker“)
+| Abschnitt | Code | Woher er kommt |
+|---|---|---|
+| Station 3, Sicherheitsbüro | 1709 | Dienstjubiläum von Rolf, 17. September (Wachbuch, Karte in der Umkleide) |
+| Pathologie, Büro | 0326 | Todeszeit auf dem Fußzettel von Fach 9 (Elif) – der Zettel kam schon einen Tag vorher |
+| Institut, Büro Dr. Arendt | 1974 | das echte Gründungsjahr (Festschrift im Lager); auf dem Schild am Empfang steht 1991 |
+| Hochhaus, Wohnung Hoang | 2408 | Hochzeitstag, 24. August (Notiz auf dem Couchtisch, Bild über dem Bett) |
+| Linden-Passage, Café Linde | 1280 | Preis des großen Frühstücks auf der Tafel (12,80 €) |
+
+## Uhrzeiten
+Parkhaus bis 05:17 → Hochhaus Nordring 05:17–05:26 → U-Bahn 05:26–05:33 → Linden-Passage 05:33–05:39 → Stadt 05:39–06:00.
 
 ## Entscheidungen
 | Kapitel | Entscheidung | Wirkung |

@@ -32,7 +32,7 @@ Tablets nutzen automatisch kleinere Texturen und eine begrenzte Auflösung, dami
 
 **Falls die Maus nicht eingefangen wird** (manche eingebetteten Fenster erlauben das nicht): mit gedrückter Maustaste ziehen, um sich umzusehen.
 
-**Voraussetzungen:** ein aktueller Desktop-Browser (Chrome, Edge oder Firefox) mit WebGL 2, Maus und Tastatur oder Gamepad (Standard-Layout, z. B. Xbox/PlayStation). Kopfhörer werden dringend empfohlen.
+**Voraussetzungen:** ein aktueller Desktop-Browser (Chrome, Edge oder Firefox) mit WebGL 2, dazu Maus und Tastatur oder ein Controller (Xbox Series X|S, Xbox One; andere mit Standard-Layout). Kopfhörer werden dringend empfohlen. Eine Grafikkarte der letzten Jahre reicht für „Hoch“; für ältere Rechner gibt es „Mittel“ und „Niedrig“, für starke „Ultra“.
 
 Der Fortschritt wird automatisch an Checkpoints im Browser gespeichert (localStorage).
 
@@ -56,7 +56,25 @@ Der Fortschritt wird automatisch an Checkpoints im Browser gespeichert (localSto
 | Pause | Esc oder P |
 | Entscheidungen | Maus, Zahlentasten 1–3 oder W/S + E |
 
-**Gamepad:** linker Stick bewegen, rechter Stick umsehen, A interagieren, B klettern/Atem anhalten, X ducken, Y Smartphone, LB Taschenlampe, RB heilen, LT zielen, RT schießen, Ansicht-Taste nachladen, R3 werfen, L3 rennen, Steuerkreuz für Smartphone-Menüs (X = zurück) und Losreißen, Start für Pause. Alle Menüs lassen sich mit Steuerkreuz bzw. Stick und A bedienen, B geht zurück.
+### Xbox-Controller (Series X|S)
+
+Per USB-Kabel oder Bluetooth verbinden und **einmal eine beliebige Taste drücken**. Das Spiel schaltet dann sofort um und zeigt überall die Xbox-Tasten an. Jede Belegung lässt sich unter Einstellungen → Controller ändern.
+
+| Knopf | Aktion |
+|---|---|
+| Linker Stick · rechter Stick | Bewegen · Umsehen |
+| **A** | Benutzen, Tür, Klettern |
+| **B** | Ducken, im Versteck: Atem anhalten |
+| **X** | Nachladen |
+| **Y** | Smartphone |
+| **LB** · **RB** | Taschenlampe · Heilen (auch Steuerkreuz oben · unten) |
+| **LT** · **RT** | Zielen · Schießen, Flasche werfen, Skalpell |
+| **L-Stick drücken** · **R-Stick drücken** | Rennen an/aus · schnelle Wende |
+| **Ansicht** · **Menü** | Karte · Pause |
+
+Menüs, Smartphone, Codeschlösser und Dialoge lassen sich vollständig mit dem Controller bedienen: Steuerkreuz oder Stick wählt, A bestätigt, B geht zurück, LB/RB wechseln die Reiter. Der Controller vibriert bei Schüssen, Treffern und Herzschlag (abschaltbar). Eine leichte Zielhilfe bremst den Stick kurz vor einem Gegner (abschaltbar).
+
+Läuft das Spiel in einem eingebetteten Fenster, kann der Browser Controller sperren. Unter Einstellungen → Controller steht dann „Gesperrt“. In diesem Fall `NoWayOut.html` direkt in Chrome oder Edge öffnen.
 
 ## 🧟 Was das Spiel ausmacht
 
@@ -74,23 +92,28 @@ Der Fortschritt wird automatisch an Checkpoints im Browser gespeichert (localSto
 - **Kriecher:** Beinlose Zombies ziehen sich mit den Armen über den Boden. Sie sind sehr langsam, liegen aber flach im Dunkeln, sind leicht zu übersehen und greifen nach den Knöcheln (Kellerflur, Werkstatt im Pumpwerk, U-Bahnsteig).
 - **Treffer und Tod sichtbar:** Getroffene Zombies zucken zur Seite des Einschlags, ein Kopftreffer reißt den Kopf zurück. Beim Sterben knicken die Knie ein, dann kippt der Körper um, und zwar weg vom Schützen, aber nie in eine Wand. Darunter breitet sich eine Blutlache aus. Fehlschüsse hinterlassen Einschusslöcher, Treffer Blutspritzer an der Wand dahinter.
 - **Auswertung am Ende:** Spielzeit, Tode, erledigte Zombies, Schüsse, Treffer und Trefferquote, Kopftreffer, benutzte Heilmittel, Dokumente und Aufnahmen, dazu ein Rang von S bis D.
-- **Fünf Kapitel in acht Abschnitten:** Krankenhaus (Station 3, dann Notaufnahme und Pathologie) → Forschungseinrichtung PROJECT EVE (Institut, dann Versorgungsebene mit Pumpwerk) → Parkhaus → U-Bahn (Tunnel, dann Linden-Passage) → Stadt. Jeder Abschnitt hat eigene Mechaniken, zum Beispiel Notstrom, ein Wartezimmer hinter Glas, Kühlfächer, Dekon-Schleuse, Sterilisation mit zeitgesteuerten Toren, Autoalarme, einen Zug voller „Fahrgäste“, Dampfventile, die Infizierte anlocken, ein geflutetes Becken, in dem jeder Schritt laut ist, Schaufensterpuppen, zwischen denen nicht nur Puppen stehen, einen Supermarkt voller Infizierter, Regen, der Schritte verschluckt, und einen Totmannschalter.
+- **Fünf Kapitel in zehn Abschnitten:** Krankenhaus (Station 3, Notaufnahme und Pathologie) → Forschungseinrichtung (Institut, Pumpwerk, Sektion C) → Parkhaus und **Hochhaus Nordring** → U-Bahn (Tunnel, Linden-Passage) → Stadt. Jeder Abschnitt hat eigene Ideen: ein Wartezimmer hinter Glas, eine Dekon-Schleuse, ein geflutetes Becken, in dem jeder Schritt laut ist, Autoalarme, einen Zug voller „Fahrgäste“, Schaufensterpuppen, zwischen denen nicht nur Puppen stehen, einen Aufzug, der im falschen Stockwerk hält, ein Dach mit Rettungshubschrauber, eine klemmende Fassadengondel und Regen, der Schritte verschluckt.
+- **Bosskampf in Sektion C:** Kugeln spürt der Koloss kaum. Er muss unter die Kryoventile gelockt werden.
+- **Lautlos erledigen:** Wer sich mit einem Skalpell von hinten anschleicht, kann einen Zombie ohne Lärm ausschalten. Skalpelle sind selten und brechen ab.
+- **Rätsel, Codeschlösser und fünf versteckte Tresore** mit Munition und Verbandszeug. Die Codes stehen nie direkt da, sondern ergeben sich aus Fundstücken.
+- **Erfolge** mit Fortschrittsanzeige im Hauptmenü.
 - **Figuren:** Mine und İlyas müssen gefunden werden. Beide haben Geheimnisse.
 - **Entscheidungen und drei Enden:** **Hoffnung**, **Tragödie** und **Geheimnis**. Die Hinweise dazu sind über das ganze Spiel verteilt.
 - **Drei Schwierigkeitsgrade:** Leicht, Mittel (Standard) und Schwer. Sie ändern Heilmittel, Reaktionsfenster, Gegnertempo, Wahrnehmung und Schaden. Die Geschichte bleibt gleich. Der Grad lässt sich jederzeit im Haupt- und Pausemenü ändern.
 - **Häufige automatische Checkpoints**, Kapitelauswahl und Fortsetzen.
-- **Einstellungen:** Mausempfindlichkeit, Y-Achse, Sichtfeld, Kopfbewegung, Grafikqualität, Renderauflösung, automatische Auflösung, Vollbild, Helligkeit, Bloom, Filmkörnung, Lautstärken (Gesamt, Musik, Effekte, Stimmen), Untertitel und Untertitelgröße sowie die Tastenbelegung.
+- **Einstellungen:** Maus und Controller (Empfindlichkeit, Totzone, Vibration, Zielhilfe, Belegung), Sichtfeld, Kopfbewegung und Bildwackeln, Grafikqualität (Niedrig bis Ultra), Renderauflösung, Helligkeit, Leuchten, Filmkörnung, Lautstärken, Untertitel samt Größe.
 
 ## 🔧 Technik in Kürze
 
 - **Engine:** three.js (WebGL 2) mit eigener Spiel-Architektur in modularem JavaScript. Mit esbuild wird daraus eine Datei gebündelt. Unreal Engine 5 ließ sich in der Cloud-Entwicklungsumgebung nicht betreiben. Die Browser-Lösung ist außerdem ohne Installation sofort spielbar.
-- **Alles prozedural:** Texturen (PBR mit Normal- und Rauheitsmaps), Möbel, Fahrzeuge, Figuren, Animationen, Soundeffekte und die dynamische Musik entstehen zur Laufzeit. Es gibt keine externen Grafik- oder Sounddateien.
+- **Oberflächen und Modelle:** Foto-Texturen und 3D-Modelle von Poly Haven und ambientCG (freie Lizenz CC0), dazu Schilder, Bildschirme und Dokumente, die das Spiel selbst zeichnet. Zombies, Mine, İlyas und Samis Hände sind eigene, im Code geformte Figuren mit Kleidung, Gesicht und Haaren. Alle Quellen stehen in [`CREDITS.md`](CREDITS.md).
+- **Bild:** Umgebungsverdeckung, Spiegelungen auf nassen und glatten Böden, Leuchten, weiche Schatten, Nebel, Staub, Regen auf der Linse und Farblook je Kapitel.
 - **Licht:** Ein Pool echter Punktlichter wird den relevantesten Leuchten zugewiesen. Ein Shader-Patch prüft jede Lampe über das Weltraster gegen Wände, sodass kein Licht durch Mauern dringt. Dazu kommt weiches Umgebungslicht pro Raum, und die Taschenlampe wirft Schatten.
 - **Sichtbarer Lichtkegel:** Im Strahl der Taschenlampe leuchtet Schwebstaub auf, dazu ein schwacher Lichtschaft. Beides endet an der ersten Wand in Strahlrichtung. Die Berechnung läuft vollständig auf der Grafikkarte.
 - **Bildlook:** kühle, leicht grünliche Schatten, warme Lichter, sanfte Kontrastkurve, leichte Farbsäume zum Bildrand, Filmkörnung und Vignette.
 - **Raumdetails:** In allen Abschnitten verteilt das Spiel automatisch Schmutz- und Ölflecken, Papier, Zeitungen, Pappe, Flugblätter, Putzbrocken, Pfützen, Laub, Wasserlaufspuren an Wänden und heruntergeklappte Deckenplatten. Die Verteilung passt zum Ort (Krankenhaus, Pumpwerk, Garage, U-Bahn, Stadt), ist bei jedem Start gleich und lässt Gegenstände und Schalter frei. Jede Sorte ist ein einziges Instanz-Objekt, das kostet kaum Leistung.
 - **Leistung:** Die Auflösung passt sich automatisch an, wenn die Bildrate dauerhaft unter etwa 45 fps fällt (bis 60 %), und steigt wieder, wenn es flüssig läuft. Zombies weiter als 24 m werden nur in jedem dritten Bild animiert.
-- **Sprachaufnahmen:** Alles, was Sami über Geräte hört (Anrufe, Diktiergerät, Lautsprecher, Fernsehnachrichten), ist vertont: 46 Aufnahmen, erzeugt mit ElevenLabs und nachbearbeitet mit ffmpeg. Gespräche mit Mine und İlyas laufen über Untertitel.
+- **Ton:** 180 Sprachaufnahmen (Geräte, Durchsagen, Mine, İlyas, Kowalski, Funk) sowie 148 Geräusche und Musikstücke, erzeugt mit ElevenLabs und nachbearbeitet mit ffmpeg. Mine und İlyas sprechen räumlich von dort, wo sie stehen, und bewegen dabei den Mund. Sami spricht nur in Untertiteln, fünf Zeilen von Mine und İlyas sind ebenfalls noch ohne Stimme.
 
 Mehr dazu in [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md), Testergebnisse in [`docs/QA.md`](docs/QA.md). Die Story-Bibel mit allen Auflösungen steht in [`docs/STORY.md`](docs/STORY.md) und enthält **Spoiler**.
 
@@ -104,6 +127,8 @@ node tools/build.mjs --dev  # Entwicklungs-Build mit Sourcemap
 node tools/playtest.mjs ch1 --god              # automatischer Durchspieltest eines Kapitels
 node tools/playtest.mjs all --god --seq        # gesamte Kampagne am Stück
 CHOICE=hope node tools/playtest.mjs ch5 --god  # Finale mit bestimmter Entscheidung (hope|ilyas|sami|call)
+node tools/safes.mjs        # prüft Hinweise, Codes und Inhalt der fünf Tresore
+node tools/padtest.mjs spiel # Controller-Test mit simuliertem Xbox-Controller
 node tools/map.mjs ch3      # Draufsicht eines Levels als PNG (tools/out)
 ```
 
@@ -111,10 +136,11 @@ Debug-Modus: `index.html?debug` öffnet das Spiel mit F3 (Statistik), F4 (unverw
 
 ## ⚠️ Ehrliche Einordnung
 
-- Die Grafik ist **atmosphärisch, aber nicht fotorealistisch**. Alle Modelle bestehen aus prozeduralen Grundkörpern, die Animationen (auch Kriechen, Treffer und Sterben) sind prozedural statt per Motion-Capture. Die Systeme sind so gebaut, dass sich echte 3D-Modelle (glTF) und Sounddateien später einsetzen lassen.
+- Die Grafik ist für ein Browser-Spiel aufwendig, aber **kein Triple-A-Niveau**: Dafür arbeiten Studios jahrelang mit Schauspielern, Motion-Capture und eigener Technik. Figuren und Animationen entstehen hier im Code.
 - Die Spielzeit liegt je nach Spielweise bei etwa **1,5 bis 2 Stunden**. Gemessen ist nur die Untergrenze: Der Autopilot, der unsichtbar die kürzesten Wege rennt, braucht rund 32 Minuten reine Spielzeit.
-- Die vertonten Stimmen stammen von englischsprachigen ElevenLabs-Stimmen, die über das mehrsprachige Modell Deutsch sprechen. Ein leichter Akzent ist möglich.
+- Die Stimmen stammen von englischsprachigen ElevenLabs-Stimmen, die Deutsch sprechen. Ein leichter Akzent ist möglich.
+- **Lizenz der Töne:** Sie wurden mit einem kostenlosen ElevenLabs-Konto erzeugt und dürfen nur nichtkommerziell genutzt werden. Für einen Verkauf wären ein bezahltes Konto oder andere Töne nötig.
 - Begleiter werden von Zombies bewusst ignoriert, damit keine frustrierenden Eskortpassagen entstehen. Gefahr für sie entsteht nur durch die Inszenierung.
-- Die Touch-Steuerung, die große Handy-Ansicht und die Anpassungen für iPad/Safari (Ton, Speicher) wurden in einer Smartphone- und iPad-Emulation im Chromium-Browser getestet (hoch und quer, mit echten Tipp-Gesten), nicht auf echten Geräten. Am besten spielt es sich weiterhin mit Maus und Tastatur oder Gamepad. Die Gamepad-Belegung ist fest, nur die Tastatur ist frei belegbar.
+- Touch-Steuerung, iPad-Anpassungen und Controller wurden mit simulierten Geräten im Chromium-Browser getestet, nicht mit echter Hardware. Am besten spielt es sich am PC.
 
 Alle Personen, Firmen und Orte sind frei erfunden.

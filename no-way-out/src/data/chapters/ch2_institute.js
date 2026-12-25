@@ -395,7 +395,7 @@ export default {
         ]);
         c.unlook();
         await c.lines([
-          { s: 'mine', t: 'Diese Box … das ist dein Blut. Die einzige Probe außerhalb von NEXARAs Tresor. Gib sie mir, ich weiß, wie man sie kühlt.', v: 'm2_g' },
+          { s: 'mine', t: 'Diese Box … das ist dein Blut. Die einzige Probe außerhalb von NEXARA. Gib sie mir, ich kann sie kühlen.', v: 'm2_g' },
         ]);
         const ch = await c.choice('Mine streckt die Hand nach der Kryo-Box „017“ aus.', [
           { id: 'give', text: 'Die Box Mine geben.', hint: '„Ich vertraue dir.“' },
@@ -406,7 +406,7 @@ export default {
         c.flag('mine_met');
         await c.lines([
           { s: 'mine', t: 'Im Kühlraum B liegt noch etwas: S-17. Ein Serum, aus deinem Blut. Eine einzige Dosis. Wenn jemand gebissen wird …', v: 'm2_j' },
-          { s: 'mine', t: 'Der Weg nach draußen führt durch die Quarantäneschleusen. Ich öffne den Südtrakt.', v: 'm2_k' },
+          { s: 'mine', t: 'Raus geht es nur durch die Quarantäneschleusen. Ich öffne den Südtrakt.', v: 'm2_k' },
         ]);
         c.sound('beep_card', [60.5, 1.5, 37]);
         c.unlock('d_south'); c.open('d_south');

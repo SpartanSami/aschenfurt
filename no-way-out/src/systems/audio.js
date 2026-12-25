@@ -294,8 +294,8 @@ export class AudioEngine {
       out.connect(filt); filt.connect(panner); out = panner;
       if (this.occlusionFn) {
         const occ = this.occlusionFn(o.pos);
-        filt.frequency.value = occ ? 900 : 20000;
-        if (occ) g.gain.value *= 0.55;
+        filt.frequency.value = occ ? (o.speech ? 2600 : 900) : 20000;   // Sprache bleibt auch hinter einer Ecke verständlich
+        if (occ) g.gain.value *= o.speech ? 0.85 : 0.55;
       }
     }
     const bus = o.bus === 'music' ? this.musicBus : o.bus === 'voice' ? this.voiceBus : o.bus === 'amb' ? this.ambBus : this.sfx;
@@ -371,7 +371,7 @@ export class AudioEngine {
   async playVoice(id, o = {}) {
     const b = await this.loadVoice(id);
     if (!b) return null;
-    const h = this.play(null, { buffer: b, bus: 'voice', vol: o.vol ?? 1, pos: o.pos, reverbSend: o.reverbSend ?? 0.25, ref: 3 });
+    const h = this.play(null, { buffer: b, bus: 'voice', vol: o.vol ?? 1, pos: o.pos, reverbSend: o.reverbSend ?? 0.25, ref: 3.2, rolloff: 0.7, speech: true });
     if (h) h.duration = b.duration;
     if (h && o.filter === 'phone') {
       // Telefonklang
@@ -383,8 +383,21 @@ export class AudioEngine {
     return h;
   }
 
+  // Stimme an eine Figur binden: Position mitführen und Lautstärke für die Mundbewegung melden
+  follow(h, pos, level) {
+    const an = this.ctx.createAnalyser(); an.fftSize = 256; h.gain.connect(an);
+    this.followers = this.followers || []; this.followers.push({ h, pos, level, an, buf: new Uint8Array(256), v: 0 });
+  }
+
   update(dt, game) {
     if (!this.ready) return;
+    if (this.followers) for (let i = this.followers.length - 1; i >= 0; i--) {
+      const f = this.followers[i];
+      if (f.h.ended) { f.level(0); this.followers.splice(i, 1); continue; }
+      const p = f.pos(); if (f.h.panner) { f.h.panner.positionX.value = p.x; f.h.panner.positionY.value = p.y; f.h.panner.positionZ.value = p.z; }
+      f.an.getByteTimeDomainData(f.buf); let e = 0; for (let k = 0; k < 256; k += 2) { const q = (f.buf[k] - 128) / 128; e += q * q; } e = Math.min(1, Math.sqrt(e / 128) * 5.5);
+      f.v += (e - f.v) * Math.min(1, dt * (e > f.v ? 26 : 14)); f.level(f.v);
+    }
     this.music.update(dt, game);
   }
 

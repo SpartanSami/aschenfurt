@@ -7,7 +7,7 @@ import { moveAgent, resolve } from '../world/physics.js';
 import { angleDiff, clamp, damp } from '../core/rng.js';
 
 export const NPC_DEFS = {
-  mine: { name: 'Mine', outfit: 'mine', skin: 'human', hair: 0x24160f, hairStyle: 'tail', seed: 2, scale: 0.95, color: '#e8a0c0' },
+  mine: { name: 'Mine', outfit: 'mine', skin: 'human', hair: 0x24160f, hairStyle: 'open', seed: 102, scale: 0.95, color: '#e8a0c0' },
   ilyas: { name: 'İlyas', outfit: 'ilyas', skin: 'human2', hair: 0x221e1b, hairStyle: 'neat', beard: true, seed: 4, scale: 1.03, color: '#9fd0a0' },
 };
 
@@ -28,7 +28,7 @@ export class NPC {
     this.speed = 0;
     this.gotoT = null;
     this.followDist = o.followDist ?? (id === 'mine' ? 1.9 : 2.6);
-    this.talking = 0;
+    this.talking = 0; this.voice = null;   // Pegel der Sprachaufnahme (null = Zeile ohne Aufnahme)
     this.injured = false;
     this.root.position.copy(this.pos);
     game.scene.add(this.root);
@@ -36,7 +36,8 @@ export class NPC {
     this.time = 0;
   }
 
-  say(dur) { this.talking = dur; }
+  say(dur) { this.talking = dur; this.voice = null; }
+  mouth(v) { return v.set(this.pos.x, this.pos.y + 1.58, this.pos.z); }
   follow() { this.mode = 'follow'; this.path = null; }
   stay() { this.mode = 'idle'; this.path = null; }
   goTo(x, z, opts = {}) {
@@ -107,6 +108,7 @@ export class NPC {
     m.mode = this.talking > 0 && this.speed < 0.2 ? 'talk' : this.injured ? 'injured' : this.holdPose ? 'hold' : 'idle';
     const want = Math.atan2(-(p.pos.x - this.pos.x), -(p.pos.z - this.pos.z));
     m.lookYaw = this.talking > 0 ? clamp(angleDiff(this.yaw, want), -1, 1) : 0;
+    m.speech = this.talking <= 0 ? 0 : this.voice ?? Math.abs(Math.sin(m.time * 11)) * 0.7;
     m.update(dt);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;

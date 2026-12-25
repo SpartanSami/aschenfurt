@@ -8,7 +8,7 @@ Automatisch erzeugt mit `node tools/credits.mjs`. Alles, was hier nicht steht (F
 |---|---|---|---|
 | Foto-Oberflächen, Umgebungsbilder, 3D-Modelle | [Poly Haven](https://polyhaven.com/license) | CC0 | keine; Nennung freiwillig. Nicht als eigenes Werk ausgeben. |
 | Einzelne Oberflächen und Schmutzmasken | [ambientCG](https://ambientcg.com/) | CC0 | keine |
-| 148 Geräusche und Musikstücke, 46 Sprachaufnahmen | [ElevenLabs](https://elevenlabs.io) (Gratis-Konto) | Nutzungsbedingungen des Gratis-Kontos | **nur nichtkommerziell**, bei Veröffentlichung „elevenlabs.io“ im Titel nennen ([Hilfeseite](https://help.elevenlabs.io/hc/en-us/articles/13313564601361)) |
+| 148 Geräusche und Musikstücke, 180 Sprachaufnahmen | [ElevenLabs](https://elevenlabs.io) (Gratis-Konto) | Nutzungsbedingungen des Gratis-Kontos | **nur nichtkommerziell**, bei Veröffentlichung „elevenlabs.io“ im Titel nennen ([Hilfeseite](https://help.elevenlabs.io/hc/en-us/articles/13313564601361)) |
 | 3D-Engine | [three.js](https://threejs.org) | MIT | Lizenzhinweis bleibt im Code |
 
 Für einen Verkauf des Spiels bräuchte es ein bezahltes ElevenLabs-Konto oder andere Töne; Texturen und Modelle dürfen auch verkauft werden.

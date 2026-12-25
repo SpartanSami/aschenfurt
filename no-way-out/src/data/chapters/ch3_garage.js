@@ -266,7 +266,7 @@ export default {
           { s: 'sami', t: 'Hört auf. Bitte. Wer bist du?' },
           { s: 'ilyas', t: 'İlyas. Haustechnik. Ich kenne jede Leitung in diesem verdammten Gebäude.', v: 'i3_d' },
           { s: 'ilyas', t: 'Die Straße könnt ihr vergessen. Draußen schießen sie auf alles, was sich bewegt.', v: 'i3_e' },
-          { s: 'ilyas', t: 'Unter uns liegt die U-Bahn. Verbindungsgang auf minus zwei. Das Rolltor braucht Strom – den kann ich von hier geben.', v: 'i3_f' },
+          { s: 'ilyas', t: 'Unter uns liegt die U-Bahn. Verbindungsgang auf minus zwei. Den Strom fürs Rolltor kann ich von hier geben.', v: 'i3_f' },
           { s: 'ilyas', t: 'Aber das Horn hören sie bis auf die Straße. Alle.', v: 'i3_g' },
         ]);
         c.sound('unlock', [60.5, 4, 6]);

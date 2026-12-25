@@ -232,7 +232,7 @@ export default {
         await c.wait(1.5);
         c.say('sami', 'Unsere Wohnung.', { d: 2 });
         await c.wait(2.2);
-        await c.lines([{ s: 'mine', t: 'Der Leuchtturm. Du hast das Bild über dem Sofa aufgehängt, als wir eingezogen sind. Schief. Absichtlich.', v: 'm5_c' }]);
+        await c.lines([{ s: 'mine', t: 'Der Leuchtturm. Das Bild hast du aufgehängt, als wir eingezogen sind. Schief. Absichtlich.', v: 'm5_c' }]);
         c.objective('Durch die Hintertür in den Hof. Dann durch die Gasse zum Marktplatz.');
       },
     },
@@ -255,7 +255,7 @@ export default {
           g.state.flags['read:c2_memo']
             ? { s: 'mine', t: 'Ich habe es geglaubt. Bis ich Arendts Notiz gesehen habe. „Wertanlage.“', v: 'm5_f' }
             : { s: 'mine', t: 'Ich habe es geglaubt. Ich wollte es glauben. Weil ich dich nicht verlieren wollte.', v: 'm5_g' },
-          { s: 'mine', t: 'Ich bringe dich nicht zu ihnen. Nie. Wir gehen über die Brücke – an ihnen vorbei, zu den Soldaten am anderen Ufer.', v: 'm5_h' },
+          { s: 'mine', t: 'Ich bringe dich nicht zu ihnen. Nie. Wir gehen über die Brücke – an ihnen vorbei, zu den Soldaten.', v: 'm5_h' },
         ]);
         c.unlook();
         c.fact('Mine hatte den Auftrag, mich an NEXARA auszuliefern. Sie hat sich dagegen entschieden.');
@@ -277,7 +277,7 @@ export default {
         c.noise(28, 14, 45, 'alarm'); c.noise(30, 34, 30, 'alarm');
         c.checkpoint('final');
         await c.lines([
-          { s: 'ilyas', t: 'Die Torsteuerung hat einen Totmannschalter. Einer muss ihn halten, solange das Tor offen ist. Lässt du los, geht es zu.', v: 'i5_c' },
+          { s: 'ilyas', t: 'Das Tor hat einen Totmannschalter. Einer muss ihn halten. Lässt er los, geht es zu.', v: 'i5_c' },
           { s: 'mine', t: 'Sie kommen! Vom Platz – alle!', v: 'm5_i' },
         ]);
         c.objective('Zur Torsteuerung!');
@@ -343,7 +343,7 @@ export default {
 // ---------- Ausgänge der finalen Entscheidung ----------
 async function HOPE(c) {
   const g = c.g, il = c.npc('ilyas'), m = c.npc('mine');
-  await c.lines([{ s: 'ilyas', t: 'Gib mir dreißig Sekunden! Ich brücke den Schalter mit dem Generator! Haltet sie von mir weg – lauft, lockt sie!', v: 'i5_d' }]);
+  await c.lines([{ s: 'ilyas', t: 'Gib mir dreißig Sekunden! Ich überbrücke den Schalter! Haltet sie von mir weg – lockt sie!', v: 'i5_d' }]);
   if (il) { il.goTo(35.8, 11.3); il.holdPose = true; }
   if (m) m.follow();
   const total = Math.round(26 / g.difficulty.chaseTime);

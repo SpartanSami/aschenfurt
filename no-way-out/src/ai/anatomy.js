@@ -47,27 +47,40 @@ const RX = 0.077, RY = 0.108, RZ = 0.096;
 // Form des Kopfes: d = Einheitsrichtung; liefert Punkt und Abdunklung. seed variiert Gesichter, gaunt = ausgezehrt
 function headPoint(p, seed, gaunt, jawCut) {
   const d = p.clone().normalize(), u = d.x, v = d.y, w = -d.z, a = Math.abs(u), front = ss(0.05, 0.5, w);
-  const vr = (k) => hash(seed, k, 3) - 0.5;
+  const vr = (k) => hash(seed, k, 3) - 0.5, fem = seed >= 100 ? 1 : 0;   // Startwerte ab 100 = weichere Gesichtsform
   let x = u * RX * (1 + vr(1) * 0.08), y = v * RY * (1 + vr(2) * 0.06), z = -w * RZ, shade = 1;
-  x *= 1 - 0.12 * ss(-0.2, -0.95, v) - 0.05 * gs(a, v, 0.95, 0.2, 0.3, 0.3);
+  x *= 1 - (0.12 + 0.13 * fem) * ss(-0.2, -0.95, v) - 0.05 * gs(a, v, 0.95, 0.2, 0.3, 0.3); if (fem) { x *= 0.965; y *= 0.975; }
   y -= 0.014 * ss(-0.45, -1, v) * front;
   const S = (amt, ...q) => { const g = gs(...q) * front; z -= amt * g; return g; };
-  S(0.009 + 0.004 * gaunt, a, v, 0.32, 0.27, 0.26, 0.09);                       // Augenbrauenwulst
+  S((0.009 + 0.004 * gaunt) * (1 - 0.7 * fem), a, v, 0.32, 0.27, 0.26, 0.09);                       // Augenbrauenwulst
   const so = S(-(0.016 + 0.01 * gaunt), a, v, 0.36, 0.11, 0.17, 0.12);           // Augenhöhlen
-  S(0.012, u, v, 0, 0.06, 0.085, 0.17);                                          // Nasenrücken
-  S((0.021 + vr(4) * 0.012) * (1 - 0.35 * gaunt), u, v, 0, -0.14, 0.105, 0.095); // Nasenspitze
-  S(0.006, a, v, 0.11, -0.19, 0.07, 0.06);
+  S(0.012 - 0.003 * fem, u, v, 0, 0.06, 0.085 - 0.012 * fem, 0.17);                                          // Nasenrücken
+  S((0.021 + vr(4) * 0.012 - 0.01 * fem) * (1 - 0.35 * gaunt), u, v, 0, -0.14, 0.105 - 0.018 * fem, 0.095 - 0.01 * fem); // Nasenspitze
+  S(0.006 - 0.0025 * fem, a, v, 0.11, -0.19, 0.07, 0.06);
   S(0.006 + 0.003 * gaunt, a, v, 0.5, -0.03, 0.18, 0.1);                         // Wangenknochen
   const ho = S(-0.013 * gaunt, a, v, 0.52, -0.36, 0.2, 0.2);                     // eingefallene Wangen
-  S(0.006, u, v, 0, -0.35, 0.24, 0.05); S(0.01 + vr(5) * 0.006, u, v, 0, -0.74, 0.32, 0.15); x *= 1 + 0.06 * gs(a, v, 0.45, -0.6, 0.2, 0.2);
+  S(0.006, u, v, 0, -0.35, 0.24, 0.05); S(0.01 + vr(5) * 0.006, u, v, 0, -0.74, 0.32, 0.15); x *= 1 + 0.06 * (1 - fem) * gs(a, v, 0.45, -0.6, 0.2, 0.2);
   z -= (fbm(x * 45 + seed, y * 45, z * 45) - 0.5) * 0.004 * (0.4 + gaunt);          // unebene Haut
-  if (jawCut) { const lv = jawCut === 2, m = ss(lv ? -0.4 : -0.37, lv ? -0.47 : -0.45, v + 0.26 * u * u) * front * (lv ? ss(0.66, 0.42, a) : ss(0.85, 0.6, a)); z += 0.034 * m; y += 0.016 * m; shade *= 1 - 0.75 * m; }
+  if (jawCut) { const lv = jawCut === 2, m = ss(lv ? -0.4 : -0.37, lv ? -0.47 : -0.45, v + 0.26 * u * u) * front * (lv ? ss(0.66, 0.42, a) : ss(0.85, 0.6, a)); z += 0.034 * m; y += 0.016 * m; shade *= 1 - 0.75 * (lv ? ss(0.5, 1, m) : m); }
   shade *= 1 - (0.5 + 0.28 * gaunt) * so - 0.3 * ho * gaunt - 0.18 * ss(-0.55, -1, v);
   shade *= 0.86 + 0.28 * fbm(x * 30, y * 30 + seed, z * 30);
   p.set(x, y, z); return shade;
 }
-export const headGeo = (seed, gaunt, wake = false) => once(`head${seed}|${gaunt}|${wake}`, () => {
-  const g = weldNormals(sculpt(new THREE.SphereGeometry(1, 36, 28), (p) => headPoint(p, seed, gaunt, wake ? 2 : 1)));
+const headNormals = (g, dirs, seed, gaunt, skip) => {
+  const n = g.attributes.normal, t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = 0.03;
+  dirs.forEach((d, i) => {
+    if (skip && skip(d)) return;
+    t1.set(-d.z, 0, d.x); if (t1.lengthSq() < 1e-6) t1.set(1, 0, 0); t1.normalize(); t2.crossVectors(d, t1);
+    headPoint(a.copy(d), seed, gaunt, false); headPoint(b.copy(d).addScaledVector(t1, e), seed, gaunt, false); headPoint(c.copy(d).addScaledVector(t2, e), seed, gaunt, false);
+    b.sub(a); c.sub(a).cross(b).negate(); if (c.dot(d) < 0) c.negate(); c.normalize(); n.setXYZ(i, c.x, c.y, c.z);
+  });
+  return g;
+};
+// Bartwuchs: dunkler, weicher Schatten an Kiefer, Kinn und Oberlippe (0 … 1)
+const stubble = (d) => { const a = Math.abs(d.x), f = -d.z, mund = ss(0.95, 0.6, Math.hypot(d.x / 0.3, (d.y + 0.41) / 0.075)); return ss(-0.12, -0.3, d.y - 0.1 * a + 0.12 * gs(a, 0, 0.45, 0, 0.18, 1)) * ss(-0.25, 0.1, f) * (1 - mund); };
+export const headGeo = (seed, gaunt, wake = false, beard = false) => once(`head${seed}|${gaunt}|${wake}|${beard}`, () => {
+  const dirs = [], g = weldNormals(sculpt(new THREE.SphereGeometry(1, wake ? 64 : 36, wake ? 48 : 28), (p) => { const d = p.clone().normalize(), k = headPoint(p, seed, gaunt, wake ? 2 : 1); dirs.push(d); return beard ? k * (1 - 0.66 * stubble(d) * (0.8 + 0.4 * noise3(d.x * 40, d.y * 40, d.z * 40))) : k; }));
+  if (wake) headNormals(g, dirs, seed, gaunt, (d) => d.z < 0 && Math.abs(d.x) < 0.6 && d.y + 0.26 * d.x * d.x < -0.4);
   const parts = [g];
   for (const s of [-1, 1]) {
     // Augenlid: Kugelkappe, bei Zombies schwer herabhängend
@@ -78,9 +91,9 @@ export const headGeo = (seed, gaunt, wake = false) => once(`head${seed}|${gaunt}
   }
   return merge(parts);
 });
-export const jawGeo = (seed, gaunt, wake = false) => once(`jaw${seed}|${gaunt}|${wake}`, () => {
-  const g = new THREE.SphereGeometry(1, 36, 28); keep(g, (c) => { const d = c.clone().normalize(); return d.y + 0.26 * d.x * d.x < (wake ? -0.345 : -0.37) && -d.z > (wake ? -0.02 : 0.1) && Math.abs(d.x) < (wake ? 0.97 : 0.86); });
-  sculpt(g, (p) => { const d = p.clone().normalize(), k = headPoint(p, seed, gaunt, false); if (wake) { const e = ss(0.1, 0.0, Math.min(-0.345 - d.y - 0.26 * d.x * d.x, (0.97 - Math.abs(d.x)) * 0.8, (-d.z + 0.02) * 0.6)); p.multiplyScalar(1.004 - 0.016 * e); } return k; }); weldNormals(g); return move(g, 0, 0.05, 0.02);
+export const jawGeo = (seed, gaunt, wake = false, beard = false) => once(`jaw${seed}|${gaunt}|${wake}|${beard}`, () => {
+  const dirs = [], g = new THREE.SphereGeometry(1, wake ? 64 : 36, wake ? 48 : 28); keep(g, (c) => { const d = c.clone().normalize(); return d.y + 0.26 * d.x * d.x < (wake ? -0.345 : -0.37) && -d.z > (wake ? -0.02 : 0.1) && Math.abs(d.x) < (wake ? 0.97 : 0.86); });
+  sculpt(g, (p) => { const d = p.clone().normalize(), k = headPoint(p, seed, gaunt, false); dirs.push(d); if (wake) { const e = ss(0.1, 0.0, Math.min(-0.345 - d.y - 0.26 * d.x * d.x, (0.97 - Math.abs(d.x)) * 0.8, (-d.z + 0.02) * 0.6)); p.multiplyScalar(1.004 - 0.012 * e); } return beard ? k * (1 - 0.66 * stubble(d) * (0.8 + 0.4 * noise3(d.x * 40, d.y * 40, d.z * 40))) : k; }); weldNormals(g); if (wake) headNormals(g, dirs, seed, gaunt); return move(g, 0, 0.05, 0.02);
 });
 export const mouthGeo = () => once('mouth', () => { const g = new THREE.SphereGeometry(1, 12, 8); move(g, 0, -0.046, -0.052, 0, 0, 0, new THREE.Vector3(0.034, 0.03, 0.026)); return sculpt(g, () => 1); });
 export const teethGeo = (upper) => once('teeth' + upper, () => {
@@ -89,18 +102,26 @@ export const teethGeo = (upper) => once('teeth' + upper, () => {
   return merge(l);
 });
 export const eyeGeo = () => once('eye', () => { const l = []; for (const s of [-1, 1]) l.push(move(new THREE.SphereGeometry(0.0134, 14, 10), s * 0.0335, 0.011, -0.0725)); return mergeGeometries(l); });
-export const irisGeo = () => once('iris', () => { const l = []; for (const s of [-1, 1]) l.push(move(new THREE.CircleGeometry(0.0058, 12), s * 0.0335, 0.0105, -0.0862, 0, Math.PI, 0)); return mergeGeometries(l); });
+export const irisGeo = (r = 0.0058, dz = 0) => once('iris' + r, () => { const l = []; for (const s of [-1, 1]) l.push(move(sculpt(new THREE.CircleGeometry(r, 18), (p) => { const q = Math.hypot(p.x, p.y); p.z = -q * q / 0.0268; return 1; }), s * 0.0335, 0.0105, -0.0862 - dz, 0, Math.PI, 0)); return mergeGeometries(l); });
 export const neckGeo = () => once('neck', () => sculpt(new THREE.CylinderGeometry(0.047, 0.07, 0.12, 14, 4), (p) => { p.z *= 0.92; p.y += 0.02; return 0.82 + 0.15 * fbm(p.x * 40, p.y * 60, p.z * 40); }));
 
 // Haare: Kappe mit Strähnenrelief, „long“ zusätzlich herabhängende Strähnen
 export const hairGeo = (style, seed) => once(`hair${style}${seed}`, () => {
-  const g = new THREE.SphereGeometry(1, 48, 36); const line = 0.34 + (hash(seed, 9, 9) - 0.5) * 0.16 + (style === 'tail' ? 0.24 : style === 'neat' ? 0.17 : 0), bald = style === 'thin';
-  const low = style === 'long' ? -0.45 : style === 'tail' ? -0.24 : -0.18;
+  const g = new THREE.SphereGeometry(1, 48, 36); const line = 0.34 + (hash(seed, 9, 9) - 0.5) * 0.16 + (style === 'tail' || style === 'open' ? 0.24 : style === 'neat' ? 0.17 : 0), bald = style === 'thin';
+  const low = style === 'long' ? -0.45 : style === 'tail' || style === 'open' ? -0.24 : -0.18;
   // m > 0 = Haar, m < 0 = Haut; der Haaransatz läuft vorn hoch, an den Schläfen herab und am Hals wieder herunter
-  const mask = (d) => { const f = ss(-0.02, 0.32, -d.z), side = Math.abs(d.x), front = line + 0.1 * side + (style === 'tail' || style === 'neat' ? 0.05 * Math.cos(side * 9) - 0.3 * ss(0.62, 0.9, side) : 0) - (style === 'tail' ? 0 : 0.34 * gs(side, d.y, 0.93, 0.1, 0.09, 0.4)); return d.y - (low + (front - low) * f) + 0.05 * (noise3(d.x * 16 + seed, d.y * 6, d.z * 16) - 0.5); };
+  const mask = (d) => { const f = ss(-0.02, 0.32, -d.z), side = Math.abs(d.x), front = line + 0.1 * side + (style === 'tail' || style === 'neat' || style === 'open' ? 0.05 * Math.cos(side * 9) - 0.3 * ss(0.62, 0.9, side) : 0) - (style === 'tail' || style === 'open' ? 0 : 0.34 * gs(side, d.y, 0.93, 0.1, 0.09, 0.4)); return d.y - (low + (front - low) * f) + 0.05 * (noise3(d.x * 16 + seed, d.y * 6, d.z * 16) - 0.5); };
   keep(g, (c) => { const d = c.clone().normalize(); return mask(d) > -0.16 && !(bald && d.y > 0.72); });
   sculpt(g, (p) => { const d = p.clone().normalize(), m = ss(-0.08, 0.1, mask(d)); headPoint(p, seed, 0, false); const st = noise3(Math.atan2(d.x, d.z) * 14 + seed, d.y * 3, 1); const r = 0.95 + m * (0.085 + 0.055 * st + (bald ? -0.02 : 0)); p.multiplyScalar(r); p.y += 0.004 * m; return 0.6 + 0.6 * st; });
   const parts = [weldNormals(g)];
+  // Vorhang von Schläfe zu Schläfe bis knapp auf die Schultern, zwei Lagen gegen Durchblicke
+  if (style === 'open') for (const [lage, dk] of [[0, 0], [1, -0.05]]) parts.push(sheetGeo(72, 18, (p, u, v) => {
+    const t = 1 - v, a0 = 0.36 + 0.38 * ss(0.02, 0.42, t) - 0.16 * ss(0.55, 1, t) + lage * 0.12, a = a0 + (Math.PI * 2 - 2 * a0) * u, rand = Math.min(u, 1 - u);
+    const st = noise3(a * 15 + lage * 7, t * 2.2, seed), welle = 0.02 * Math.sin(t * 7 + a * 3 + seed), len = 0.242 + 0.028 * noise3(a * 11, seed, 2) - 0.03 * ss(0.12, 0, rand);
+    const k = 1.015 + dk + 0.13 * ss(0, 0.16, t) + 0.05 * (st - 0.5) + welle * t - 0.05 * ss(0.4, 0.7, t) + 0.17 * ss(0.72, 1, t) * (0.6 + 0.4 * Math.abs(Math.sin(a)));
+    const y = 0.08 - t * len, lat = y > 0 ? Math.sqrt(1 - (y / RY) ** 2) : 1;   // oben unter der Haarkappe beginnen, der Kopfform folgen
+    p.set(Math.sin(a) * RX * k * lat * (1 + 0.05 * t), y, -Math.cos(a) * RZ * k * lat + 0.006); return (0.5 + 0.7 * st) * (lage ? 0.7 : 1);
+  }, [5, 1]));
   if (style === 'long') for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 1.35 + Math.PI * 0.325, len = 0.17 + 0.1 * hash(i, seed, 4), r = 0.086;
     const s = new THREE.PlaneGeometry(0.028, len, 1, 6);
@@ -199,12 +220,12 @@ const ring = (p) => Math.abs(Math.atan2(p.x, -p.z));   // Winkel zur Vorderseite
 // Punkt auf der Gesichtsfläche unter (x, y), damit Brauen u. Ä. sauber aufliegen
 const onFace = (x, y, seed, gaunt = 0) => { const u = x / RX, v = y / RY, p = new THREE.Vector3(u, v, -Math.sqrt(Math.max(0.05, 1 - u * u - v * v))); headPoint(p, seed, gaunt, false); return p.z; };
 export const browGeo = (w = 1, seed = 0) => once('brow' + w + seed, () => { const l = []; for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(0.034 * w, 0.0052, 0.003, 12, 2, 1); sculpt(g, (p) => { const t = p.x * s / (0.017 * w), th = p.z < 0 ? 0.0022 : -0.002; p.y = p.y * (1 - 0.45 * Math.abs(t) ** 3) * (1 - 0.25 * Math.max(0, t)) + 0.0325 + 0.0035 * (1 - t * t) - 0.003 * Math.max(0, t) - 0.0006 * Math.sin(p.x * 2600); p.x += s * 0.0345; p.z = onFace(p.x, p.y, seed) - th; return 0.7 + 0.5 * hash(Math.round(p.x * 900), 1, 2); }); l.push(g); } return merge(l); });
-export const lipGeo = (upper) => once('lip' + upper, () => { const g = new THREE.SphereGeometry(1, 16, 8); sculpt(g, (p) => { const x = p.x; p.set(x * 0.0245, p.y * (upper ? 0.0044 : 0.0058) * (1 - 0.55 * x * x) - (upper ? 0.0012 * Math.exp(-(x * x) / 0.03) : 0), p.z * 0.006 + 0.006 * x * x); return 0.95; }); return move(g, 0, upper ? -0.0362 : 0.0045, upper ? -0.0915 : -0.0712); });
+export const lipGeo = (upper, fem = false) => once('lip' + upper + fem, () => { const g = new THREE.SphereGeometry(1, 16, 8); sculpt(g, (p) => { const x = p.x; p.set(x * (fem ? 0.0205 : 0.0245), p.y * (upper ? 0.0044 : 0.0058) * (fem ? 1.15 : 1) * (1 - 0.55 * x * x) - (upper ? 0.0012 * Math.exp(-(x * x) / 0.03) : 0), p.z * 0.006 + 0.006 * x * x); return 0.95; }); return move(g, 0, upper ? -0.0362 : 0.0045, upper ? -0.0915 : -0.0712); });
 // Vollbart sitzt am Unterkiefer und bewegt sich beim Sprechen mit; der Schnurrbart am Kopf
 export const beardGeo = (seed) => once('beard' + seed, () => {
-  const g = new THREE.SphereGeometry(1, 52, 44), mask = (d) => { const a = Math.abs(d.x), f = -d.z; return Math.min(-0.3 + 0.16 * a - d.y, (f + 0.12) * 1.6, 0.12 + Math.hypot(d.x / 0.36, (d.y + 0.42) / 0.13) * 0.14 - 0.24) + 0.03 * (noise3(d.x * 30, d.y * 22, d.z * 30) - 0.5); };
+  const g = new THREE.SphereGeometry(1, 52, 44), mask = (d) => { const a = Math.abs(d.x), f = -d.z; return Math.min(-0.43 + 0.24 * a - 0.1 * gs(a, 0, 0.42, 0, 0.16, 1) - d.y, (f - 0.02) * 1.4, 0.12 + Math.hypot(d.x / 0.38, (d.y + 0.42) / 0.16) * 0.14 - 0.25) + 0.03 * (noise3(d.x * 30, d.y * 22, d.z * 30) - 0.5); };
   keep(g, (c) => mask(c.clone().normalize()) > -0.09);
-  sculpt(g, (p) => { const d = p.clone().normalize(), m = ss(-0.05, 0.07, mask(d)); headPoint(p, seed, 0, false); const st = noise3(d.x * 34, d.y * 12, d.z * 34); p.multiplyScalar(0.965 + m * (0.06 + 0.045 * st)); return 0.55 + 0.75 * st; });
+  sculpt(g, (p) => { const d = p.clone().normalize(), m = ss(-0.05, 0.07, mask(d)); headPoint(p, seed, 0, false); const st = noise3(d.x * 34, d.y * 12, d.z * 34); p.multiplyScalar(0.972 + m * (0.036 + 0.03 * st)); return 0.6 + 0.75 * st; });
   weldNormals(g); return move(g, 0, 0.05, 0.02);
 });
 export const moustacheGeo = () => once('moustache', () => { const l = []; for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(1, 12, 8); sculpt(g, (p) => { const t = clamp(p.x * s * 0.5 + 0.5, 0, 1); p.set(p.x * 0.0155, p.y * (0.0062 - 0.003 * t) - 0.006 * t * t, p.z * 0.007 + 0.006 * t * t); return 0.55 + 0.6 * hash(Math.round(p.x * 700), Math.round(p.y * 500), 3); }); l.push(move(g, s * 0.0135, -0.0262, -0.0945)); } return merge(l); });
@@ -215,30 +236,37 @@ export const ponyGeo = (seed) => once('pony' + seed, () => {
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const L = 0.05 + 0.018 * i, g = new THREE.CylinderGeometry(0.0022, 0.0008, L, 4, 6); sculpt(g, (p) => { const t = 0.5 - p.y / L; p.x += s * (0.0735 + 0.005 * Math.sin(t * Math.PI) - 0.004 * t); p.y = 0.03 - t * L; p.z += -0.036 + i * 0.008 - 0.012 * t; return 0.75; }); l.push(g); }   // feine Strähnen an den Schläfen
   return merge(l);
 });
+// Hülle nach außen wenden: Zeigen die Dreiecke zur Körpermitte, wirft der Stoff sonst Schatten auf sich selbst
+const outward = (g) => {
+  const p = g.attributes.position, ix = g.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let sum = 0;
+  for (let i = 0; i < ix.count; i += 3) { a.fromBufferAttribute(p, ix.getX(i)); b.fromBufferAttribute(p, ix.getX(i + 1)).sub(a); c.fromBufferAttribute(p, ix.getX(i + 2)).sub(a); b.cross(c); sum += b.x * a.x + b.z * a.z; }
+  if (sum < 0) { for (let i = 0; i < ix.count; i += 3) { const k = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, k); } if (g.attributes.normal) g.computeVertexNormals(); }
+  return g;
+};
 // Offene Jacke: Außenhülle um den Oberkörper, vorn mit V-Ausschnitt; len = Schoßlänge (0 = Weste)
 export const jacketGeo = (seed, o = {}) => once('jacket' + seed + JSON.stringify(o), () => {
   const kx = o.kx ?? 1.075, kz = o.kz ?? 1.17, top = o.top ?? 0.985, tau = Math.PI * 2;
   const gapAt = (t) => (o.gap ?? 0.2) + (o.v ?? 0.5) * ss(0.42, 0.95, t);
   const shape = (p, u, v) => { const t = v * top, gp = gapAt(t), a = gp + (tau - 2 * gp) * u; const c = torsoPt(p, t, a, 1, seed, 0.006); p.x *= kx; p.z *= kz; const e = Math.min(u, 1 - u); if (e < 0.02) p.z -= 0.004; return c * (e < 0.012 ? 0.82 : 1); };
-  if (!o.sleeveless) return weldNormals(sheetGeo(44, 20, shape, [3, 2]));
+  if (!o.sleeveless) return weldNormals(outward(sheetGeo(44, 20, shape, [3, 2])));
   // Weste: zwei Vorderteile, Rückenteil und Schulterträger mit Armausschnitt
   const l = [], hole = (t) => 0.62 * Math.sqrt(Math.max(0, 1 - ((t - 0.755) / 0.185) ** 2));       // halbe Öffnung (Winkel) am Arm
-  for (const side of [-1, 1]) l.push(sheetGeo(14, 22, (p, u, v) => { const t = v * top, g0 = gapAt(t), g1 = Math.PI / 2 - (t > 0.57 && t < 0.94 ? hole(t) : 0), a = (g0 + (Math.max(g1, g0 + 0.05) - g0) * u) * side; const c = torsoPt(p, t, a, 1, seed, 0.006); p.x *= kx; p.z *= kz; return c * (u < 0.02 ? 0.8 : 1); }, [1, 2]));
-  l.push(sheetGeo(24, 22, (p, u, v) => { const t = v * top, h = t > 0.57 && t < 0.94 ? hole(t) : 0, a0 = Math.PI / 2 + h, a = a0 + (Math.PI * 2 - 2 * a0) * u; const c = torsoPt(p, t, a, 1, seed, 0.006); p.x *= kx; p.z *= kz; return c; }, [2, 2]));
+  for (const side of [-1, 1]) l.push(outward(sheetGeo(14, 22, (p, u, v) => { const t = v * top, g0 = gapAt(t), g1 = Math.PI / 2 - (t > 0.57 && t < 0.94 ? hole(t) : 0), a = (g0 + (Math.max(g1, g0 + 0.05) - g0) * u) * side; const c = torsoPt(p, t, a, 1, seed, 0.006); p.x *= kx; p.z *= kz; return c * (u < 0.02 ? 0.8 : 1); }, [1, 2])));
+  l.push(outward(sheetGeo(24, 22, (p, u, v) => { const t = v * top, h = t > 0.57 && t < 0.94 ? hole(t) : 0, a0 = Math.PI / 2 + h, a = a0 + (Math.PI * 2 - 2 * a0) * u; const c = torsoPt(p, t, a, 1, seed, 0.006); p.x *= kx; p.z *= kz; return c; }, [2, 2])));
   return weldNormals(merge(l));
 });
-export const coatTailGeo = (len, seed, gap = 0.24) => once('tail' + len + seed + gap, () => weldNormals(sheetGeo(52, 12, (p, u, v) => {
+export const coatTailGeo = (len, seed, gap = 0.24) => once('tail' + len + seed + gap, () => weldNormals(outward(sheetGeo(52, 12, (p, u, v) => {
   const t = 1 - v, gp = gap + 0.16 * t, slit = 0.05 * ss(0.35, 1, t) * Math.exp(-(((u - 0.5) / 0.03) ** 2)), a = gp + (Math.PI * 2 - 2 * gp) * u + (u > 0.5 ? slit : -slit) * 2;
   const f = Math.cos(a * 9 + Math.sin(a * 2 + seed) * 2) * 0.5 + 0.5, r = (0.186 + 0.05 * t) * (1 + (f - 0.5) * 0.1 * t);
   p.set(Math.sin(a) * r, -t * len + 0.012 * (noise3(a * 3, seed, 1) - 0.5) * t, -Math.cos(a) * r * 0.72); const e = Math.min(u, 1 - u);
   return (0.7 + 0.36 * f * (0.5 + 0.5 * t) - 0.1 * (1 - t)) * (e < 0.012 || t > 0.97 ? 0.8 : 1);
-}, [3, 1.5])));
+}, [3, 1.5]))));
 export const lapelGeo = () => once('lapel', () => { const l = []; for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(0.052, 0.27, 0.006, 3, 8, 1); sculpt(g, (p) => { const t = p.y / 0.27 + 0.5; p.x *= 0.35 + 0.95 * ss(0, 0.72, t) - 0.3 * ss(0.72, 0.8, t) + 0.25 * ss(0.8, 0.86, t); p.x += s * (0.03 + 0.058 * t); p.z += -0.139 + 0.012 * t + 0.045 * ss(0.62, 1, t) + Math.abs(p.x) * 0.16; p.y += 0.325; return 0.82 + 0.18 * t; }); l.push(g); }
   const c = new THREE.TorusGeometry(0.076, 0.013, 6, 18, Math.PI * 1.25); sculpt(c, (p) => { p.y *= 1; return 0.85; }); move(c, 0, 0.478, 0.012, Math.PI / 2 - 0.25, 0, -Math.PI * 0.125, new THREE.Vector3(1, 0.82, 1.7)); l.push(c); return merge(l); });
 // Umhängetasche mit Gurt quer über die Brust (an der Wirbelsäule befestigt)
 export const strapGeo = () => once('strap', () => { const cv = new THREE.CatmullRomCurve3([[-0.2, -0.05, -0.03], [-0.13, 0.12, -0.135], [0.0, 0.29, -0.152], [0.1, 0.43, -0.105], [0.125, 0.478, 0.0], [0.08, 0.4, 0.128], [-0.04, 0.22, 0.142], [-0.16, 0.05, 0.105], [-0.2, -0.05, 0.03]].map((a) => new THREE.Vector3(...a))); const n = 48, fr = cv.computeFrenetFrames(n), P = [], I = []; for (let i = 0; i <= n; i++) { const p = cv.getPointAt(i / n), t = fr.tangents[i], out = new THREE.Vector3(p.x, 0, p.z).normalize(), w = new THREE.Vector3().crossVectors(t, out).normalize().multiplyScalar(0.017); for (const k of [-1, 1]) P.push(p.x + w.x * k, p.y + w.y * k, p.z + w.z * k); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return sculpt(g, () => 0.9); });
 export const bagGeo = () => once('bag', () => { const g = new THREE.BoxGeometry(0.09, 0.19, 0.27, 6, 8, 10); sculpt(g, (p) => { const u = p.x / 0.045, v = p.y / 0.095, w = p.z / 0.135, r = 1 - 0.1 * (Math.abs(v * w) ** 3) - 0.12 * (Math.abs(u * w) ** 3) - 0.12 * (Math.abs(u * v) ** 3); p.multiplyScalar(r); p.x *= 1 + 0.25 * (1 - v * v) * (1 - w * w); return 0.75 + 0.25 * noise3(p.x * 40, p.y * 40, p.z * 40); }); return weldNormals(g); });
 // Reflexstreifen einer Warnweste: Bänder in Körperform, vorn offen
-export const bandGeo = (y, h, seed = 0, gap = 0.15, kx = 1.118, kz = 1.222) => once('band' + [y, h, seed, gap], () => weldNormals(sheetGeo(48, 2, (p, u, v) => { const yy = y + (v - 0.5) * h; torsoPt(p, clamp((yy - TY0) / TH, 0.03, 1), gap + (Math.PI * 2 - 2 * gap) * u, 1, seed, 0); p.x *= kx; p.z *= kz; return 1; })));
+export const bandGeo = (y, h, seed = 0, gap = 0.15, kx = 1.118, kz = 1.222) => once('band' + [y, h, seed, gap], () => weldNormals(outward(sheetGeo(48, 2, (p, u, v) => { const yy = y + (v - 0.5) * h; torsoPt(p, clamp((yy - TY0) / TH, 0.03, 1), gap + (Math.PI * 2 - 2 * gap) * u, 1, seed, 0); p.x *= kx; p.z *= kz; return 1; }))));
 // Schulterpartie: weicher Übergang vom Hals zu den Oberarmen
 export const yokeGeo = (seed, o = {}) => once('yoke' + seed + JSON.stringify(o), () => weldNormals(sculpt(new THREE.SphereGeometry(1, 28, 14), (p) => { const a = Math.abs(p.x), f = fbm(p.x * 5 + seed, p.y * 5, p.z * 5) - 0.5; p.set(p.x * (o.w ?? 0.205), 0.424 + p.y * 0.064 * (1 - 0.2 * a) - 0.01 * a * a, p.z * (0.088 - 0.01 * a)); p.x += p.x * f * 0.03; return clamp(0.86 + f * 0.8, 0.4, 1.1); })));

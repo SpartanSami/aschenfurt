@@ -100,7 +100,7 @@ export class Humanoid {
     const sole = mat('shoe', () => new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: 0.55, vertexColors: true }));
     const mouthM = mat('mouth', () => new THREE.MeshStandardMaterial({ color: 0x1a0505, roughness: 0.3 }));
     const irisM = mat(zombie ? 'iris_z' : 'iris_h', () => new THREE.MeshStandardMaterial({ color: zombie ? 0x6d6f5e : 0x2a1a10, roughness: 0.2 }));
-    const whiteM = zombie ? zEye : mat('eye_h', () => new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.15 }));
+    const whiteM = zombie ? zEye : mat('eye_h', () => new THREE.MeshStandardMaterial({ color: 0xa9a298, roughness: 0.15 }));
     const hairD = mat('hairD' + (o.hair || 0x1a1410), () => new THREE.MeshStandardMaterial({ color: o.hair || 0x1a1410, roughness: 0.7, vertexColors: true, side: THREE.DoubleSide }));
     this.root = new THREE.Group();
     this.body = new THREE.Group(); this.root.add(this.body);
@@ -110,7 +110,7 @@ export class Humanoid {
     this.hips = J(this.body, 0, 0.95, 0);
     M(this.hips, A.pelvisGeo(seed), bottom);
     this.spine = J(this.hips, 0, 0.08, 0);
-    M(this.spine, A.torsoGeo(o.bulk ? 'bulk' : outfit.coat ? 'coat' : 'shirt', seed), top);
+    const leib = M(this.spine, A.torsoGeo(o.bulk ? 'bulk' : outfit.coat ? 'coat' : 'shirt', seed), top); if (outfit.kit) leib.scale.set(0.97, 1, 0.92);   // Platz unter Kittel und Weste
     if (!o.bulk) M(this.spine, A.yokeGeo(seed, { w: outfit.kit === 'arzt' ? 0.215 : 0.207 }), outfit.kit === 'arzt' ? texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }) : top);
     if (outfit.over) this._overclothes(M, outfit, seed, texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }));
     if (outfit.skirt) { const sk = M(this.hips, A.skirtGeo(0.52, 0.165, 0.235, seed), top); sk.position.y = 0.1; sk.material.side = THREE.DoubleSide; }
@@ -121,23 +121,24 @@ export class Humanoid {
     this.head = J(this.neck, 0, 0.066, -0.014);
     // Kopf-Mittelpunkt liegt 0,1 m über dem Halsgelenk; der Unterkiefer ist ein eigenes, passgenaues Stück
     const hg = J(this.head, 0, 0.1, 0); this.head.scale.setScalar(1.13);
-    M(hg, A.headGeo(seed, gaunt, !!o.awake), skin);
-    M(hg, A.eyeGeo(), plastic ? skin : whiteM, false); if (!plastic) M(hg, A.irisGeo(), irisM, false);
+    M(hg, A.headGeo(seed, gaunt, !!o.awake, !!o.beard), skin);
+    M(hg, A.eyeGeo(), plastic ? skin : whiteM, false); if (!plastic) M(hg, o.awake ? A.irisGeo(0.0074) : A.irisGeo(), o.awake ? mat('iris_w', () => new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.12 })) : irisM, false);
+    if (o.awake) M(hg, A.irisGeo(0.0034, 0.0004), mat('pupille', () => new THREE.MeshStandardMaterial({ color: 0x050404, roughness: 0.1 })), false);
     this.jaw = J(this.head, 0, 0.05, -0.02);
-    M(this.jaw, A.jawGeo(seed, gaunt, !!o.awake), skin);
+    M(this.jaw, A.jawGeo(seed, gaunt, !!o.awake, !!o.beard), skin);
     if (!plastic) {
       M(hg, A.mouthGeo(), mouthM, false);
       const tu = M(hg, A.teethGeo(true), teethM, false); tu.position.set(0, -0.036, -0.047);
       const tl = M(this.jaw, A.teethGeo(false), teethM, false); tl.position.set(0, -0.0, -0.028);
     }
-    const tail = o.hairStyle === 'tail';
-    if (o.hairStyle !== 'none') M(hg, A.hairGeo(o.hairStyle === 'long' ? 'long' : tail ? 'tail' : o.hairStyle === 'neat' ? 'neat' : seed === 3 && zombie ? 'thin' : 'short', seed), hairD);
+    const tail = o.hairStyle === 'tail', fem = tail || o.hairStyle === 'open';
+    if (o.hairStyle !== 'none') M(hg, A.hairGeo(o.hairStyle === 'long' ? 'long' : fem ? o.hairStyle : o.hairStyle === 'neat' ? 'neat' : seed === 3 && zombie ? 'thin' : 'short', seed), hairD);
     if (tail) M(hg, A.ponyGeo(seed), hairD);
     if (!zombie && !plastic) {
-      M(hg, A.browGeo(tail ? 0.92 : 1.06, seed), hairD, false);
-      const lip = mat('lip' + (tail ? 1 : 0), () => new THREE.MeshStandardMaterial({ color: tail ? 0x9c5550 : 0x93604f, roughness: 0.5, vertexColors: true }));
-      M(hg, A.lipGeo(true), lip, false); M(this.jaw, A.lipGeo(false), lip, false);
-      if (o.beard) { M(hg, A.moustacheGeo(), hairD, false); M(this.jaw, A.beardGeo(seed), hairD, false); }
+      M(hg, A.browGeo(fem ? 0.9 : 1.06, seed), hairD, false);
+      const lip = mat('lip' + (fem ? 1 : 0), () => new THREE.MeshStandardMaterial({ color: fem ? 0x8f5550 : 0x93604f, roughness: 0.5, vertexColors: true }));
+      M(hg, A.lipGeo(true, fem), lip, false); M(this.jaw, A.lipGeo(false, fem), lip, false);
+      if (o.beard) { const bart = mat('bart', () => new THREE.MeshStandardMaterial({ color: 0x39302a, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide })); M(hg, A.moustacheGeo(), bart, false); M(this.jaw, A.beardGeo(seed), bart, false); }
     }
     // Arme
     const sleeve = outfit.kit === 'arzt' ? texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }) : top;
@@ -294,12 +295,13 @@ export class Humanoid {
     } else if (this.mode === 'climb') {
       set('spine', 0.6, 0, 0); set('shL', -1.7, 0, 0); set('shR', -1.7, 0, 0); set('hipL', -0.8, 0, 0); set('knL', 1.2, 0, 0);
     } else if (this.mode === 'talk') {
-      set('shR', -0.3 + Math.sin(this.time * 2) * 0.2, 0, 0.1); set('elR', -0.9, 0, 0); jaw = Math.abs(Math.sin(this.time * 11)) * 0.12;
+      set('shR', -0.3 + Math.sin(this.time * 2) * 0.2, 0, 0.1); set('elR', -0.9, 0, 0);
     } else if (this.mode === 'injured') {
       set('spine', 0.25, 0, 0.1); set('shL', -0.5, 0.4, -0.3); set('elL', -1.6, 0, 0);
     } else if (this.mode === 'hold') {
       set('shL', -1.2, 0, 0); set('shR', -1.2, 0, 0); set('elL', -0.7, 0, 0); set('elR', -0.7, 0, 0);
     }
+    if (this.speech) jaw = Math.max(jaw, this.speech * 0.17);   // spricht auch im Gehen
     if (st.alertGroan) jaw = 0.5;
     // Kriechen und Sterben ersetzen die Gelenkziele vollständig
     if (this.pose === 'crawl') jaw = this._crawlTargets(T, jaw);
@@ -314,7 +316,7 @@ export class Humanoid {
       add('shL', 0.6 * f, 0, -0.35 * f); add('shR', 0.6 * f, 0, 0.35 * f);
       jaw = Math.max(jaw, 0.35 * f);
     }
-    this.jawOpen = damp(this.jawOpen, jaw, 12, dt);
+    this.jawOpen = damp(this.jawOpen, jaw, this.speech ? 24 : 12, dt);
     this.jaw.rotation.x = this.jawOpen;
     // Haltung (liegen / sitzen / knien) einblenden
     const pb = this.poseBlend;

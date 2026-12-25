@@ -48,7 +48,7 @@ export default {
     L.door(20, 49, { id: 'd_wk' });
     L.door(35, 51, { id: 'd_aussen', kind: 'metal', locked: true, lockedText: 'Hoftür – verriegelt' });
     L.room('Kelleraufgang', 36, 50, 6, 3, { ...DRAUSSEN, floor: 'concrete', wall: 'concrete_wall', wallH: 3.4 });
-    L.ramp(36, 50, 6, 3, '+x', 0, 3, { stairs: true, mat: 'concrete' });
+    L.ramp(36, 50, 6, 3, '+x', 0, 3, { stairs: true, mat: 'concrete', ceil: 5 });
     // ================= ERDGESCHOSS (y = 3) =================
     L.room('Eingangshalle', 5, 24, 12, 10, { floorY: 3, height: 3.1 });
     L.room('Vorplatz', 1, 25, 3, 8, { ...DRAUSSEN, floor: 'pavement', wall: 'facade1', wallH: 8, floorY: 3 });
@@ -98,7 +98,7 @@ export default {
     L.room('Dach', 42, 2, 31, 24, { ...DRAUSSEN, floor: 'roofing', wall: 'concrete_wall', edge: 'facade1', floorY: YD, wallH: 2.8 });
     L.solid(55, 21, 5, 5);
     L.room('Büro 7. Stock', 56, 22, 3, 3, { floorY: 18, height: 2.8, floor: 'h_floor2', wall: 'home_wall', ceil: 'h_ceil' });
-    L.room('Einstieg Gondel', 54, 26, 2, 2, { ...DRAUSSEN, floor: 'metal', edge: 'facade1', wall: 'facade1', floorY: YD, wallH: 0 });
+    L.room('Einstieg Gondel', 53, 26, 3, 2, { ...DRAUSSEN, floor: 'metal', edge: 'facade1', wall: 'facade1', floorY: YD, wallH: 0 });
     L.lift('gondel', 56, 26, 3, 2, { y: YD, y0: 3, y1: YD, kind: 'gondola', wall: 'facade1', outdoor: true, ambient: 0.2, tint: 0x7a8ac0, ropeTop: 44.4, name: 'Fassadengondel' });
     // ================= HOF (y = 3) =================
     const HF = { ...DRAUSSEN, floor: 'pavement', wall: 'facade2', edge: 'facade1', floorY: 3, wallH: 24 };
@@ -193,7 +193,7 @@ export default {
 
     // ================= DACH =================
     L.sign('KEIN ZUTRITT · CODE ERFORDERLICH', 40.97, 5.5, { w: 0.9, h: 0.18, y: YD + 1.75, face: 'e', bg: '#c22a1c', fg: '#ffffff' });
-    L.prop('parapet', 48, 25.87, { rot: W, len: 12 }); L.prop('parapet', 66.5, 25.87, { rot: W, len: 13 }); L.prop('parapet', 72.87, 14, { len: 24 }); L.prop('parapet', 54.13, 27, { len: 2, h: 1.05, mat: 'metal' }); L.prop('parapet', 55, 27.87, { rot: W, len: 2, h: 1.05, mat: 'metal' });
+    L.prop('parapet', 47.5, 25.87, { rot: W, len: 11 }); L.prop('parapet', 66.5, 25.87, { rot: W, len: 13 }); L.prop('parapet', 72.87, 14, { len: 24 }); L.prop('parapet', 53.13, 27, { len: 2, h: 1.05, mat: 'metal' }); L.prop('parapet', 54.5, 27.87, { rot: W, len: 3, h: 1.05, mat: 'metal' });
     L.prop('ventunit', 47.6, 12.4, { rot: 0.0 }); L.prop('ventunit', 47.6, 15.6, {}); L.prop('ventunit', 66.4, 19.6, { rot: W, w: 2.2 }); L.prop('ventunit', 69.6, 6.0, {}); L.prop('antenna', 70.2, 22.6, { h: 7 }); L.prop('antenna', 44.0, 21.8, { h: 5 }); for (const [x, z] of [[44.4, 9.2], [45.6, 9.6], [68.0, 23.4]]) L.prop('satdish', x, z, { rot: 0.4 });
     L.prop('sheet_sign', 59.5, 12.0, { w: 7.5, d: 3.4, text: 'HILFE' });
     L.prop('desk', 47.6, 4.6, { rot: 0, monitor: false, papers: true, chair: false }); L.prop('barricade', 50.6, 6.4, { w: 2.4 }); L.prop('floodlight', 52.6, 4.6, { rot: 0.5 }); L.prop('crate', 45.2, 3.4, { rot: 0.2 }); L.prop('crate', 46.2, 3.2, { rot: -0.1, s: 0.8 });
@@ -313,7 +313,7 @@ export default {
           { s: 'sami', t: 'Zu. „Schlüssel beim Hausmeister: Kowalski, elfter Stock.“', d: 3 },
           { s: 'mine', t: 'Und hier: Evakuierung vom Dach. Der letzte Flug geht um 05:20.', v: 'm3b_b' },
           { s: 'sami', t: 'Das ist in drei Minuten.', d: 1.8 },
-          { s: 'ilyas', t: 'Elf Stockwerke. Ohne Strom fährt da kein Aufzug. Der Hauptschalter muss hier im Keller sein.', v: 'i3b_b' },
+          { s: 'ilyas', t: 'Elf Stockwerke. Ohne Strom fährt kein Aufzug. Der Hauptschalter muss hier unten sein.', v: 'i3b_b' },
           { s: 'mine', t: 'Ein Hubschrauber, Sami. Wir könnten in zehn Minuten hier raus sein.', v: 'm3b_c' },
         ]);
         c.flag('c3b_ziel');
@@ -371,8 +371,8 @@ export default {
         c.unlock('d_l4'); c.open('d_l4'); delete g.state.flags.fahrt;
         const m = c.npc('mine'); if (m) { m.goTo(20.3, 24.3).then(() => { if (!c.get('og4_an')) m.stay(); }); }
         await c.lines([
-          { s: 'mine', t: 'Auf dieser Etage ist der Strom weg. Da hinten hängt der Etagenverteiler – hinter der Brandschutztür.', v: 'm3b_g' },
-          { s: 'mine', t: 'Ich halte den Aufzug fest. Fährt er ohne uns, sitzen wir hier fest. Beeil dich.', v: 'm3b_h' },
+          { s: 'mine', t: 'Kein Strom auf dieser Etage. Der Verteiler hängt da hinten – hinter der Brandschutztür.', v: 'm3b_g' },
+          { s: 'mine', t: 'Ich halte den Aufzug hier. Ohne ihn sitzen wir fest. Beeil dich.', v: 'm3b_h' },
         ]);
         c.objective('Schalte im 4. Stock den Etagenverteiler hinter der Brandschutztür ein.');
       },
@@ -436,22 +436,22 @@ export default {
           k('Weg von der Tür! Ich hab ein Gewehr!', 'k3b_a'),
           { s: 'sami', t: 'Wir sind keine von denen. Wir brauchen den Schlüssel für das Tor zur U3.', d: 3 },
           k('Den Torschlüssel … Dann bist du das. Der aus dem Brief.', 'k3b_b'),
-          k('Montag lag ein Umschlag im Kasten. Geld, und ein Zettel: Wenn jemand nach dem Torschlüssel fragt, gib ihn her.', 'k3b_c'),
+          k('Montag lag ein Umschlag im Kasten. Geld und ein Zettel: Fragt jemand nach dem Torschlüssel, gib ihn her.', 'k3b_c'),
         ]);
         c.sound('paper', [14.2, 36.1, 13.5], { vol: 0.9 }); c.sound('pickup', [14.2, 36.1, 13.5], { vol: 0.8 }); c.give('key', 'key_u3', 'Torschlüssel U3');
         c.look(14.3, 36.05, 13.5, 2.4); await c.wait(1.0); c.unlook();
         await c.lines([
           { s: 'mine', t: 'Machen Sie auf. Ich bin Ärztin.', v: 'm3b_l' },
-          k('Lass gut sein, Mädchen. Die alte Krüger aus dem Fünften hat mich erwischt. Am Arm. Ich bleib hinter der Tür. So ist es für alle besser.', 'k3b_d'),
+          k('Lass gut sein, Mädchen. Die alte Krüger aus dem Fünften hat mich am Arm erwischt. Ich bleib hinter der Tür. Ist besser so.', 'k3b_d'),
           { s: 'sami', t: 'Der Hubschrauber. Ist er schon weg?', d: 2.2 },
-          k('Einen hab ich noch nicht gehört. Die Dachtür hat einen Code, den hab ich selbst gesetzt.', 'k3b_e'),
+          k('Einen hab ich noch nicht gehört. Die Dachtür hat einen Code.', 'k3b_e'),
           k('Vier Familien sind schon geflogen. Brandt. Özdemir. Weiss. Lehmann. Ihre Stockwerke, in dieser Reihenfolge.', 'k3b_f'),
         ]);
         c.fact('Code für die Dachtür: die Stockwerke von Brandt, Özdemir, Weiss und Lehmann, in dieser Reihenfolge. Die Mietertafel hängt neben dem Aufzug.');
         c.voiceMemo('c3b_zettel', 'Zettel aus dem Umschlag', [{ s: 'sami', t: '„Für den, der nach dem Schlüssel fragt. Nach vorne. Immer nur nach vorne.“', d: 4 }], { from: 'Notiz', silent: true });
         if (g.inventory.count('pills') > 0) {
           const ch = await c.choice('Kowalski hustet. „Habt ihr was gegen die Schmerzen?“', [{ id: 'ja', text: 'Schmerzmittel unter der Tür durchschieben' }, { id: 'nein', text: '„Tut mir leid. Wir brauchen sie selbst.“' }]);
-          if (ch === 'ja') { g.inventory.take('pills'); c.sound('pills', [14.2, 36.1, 13.5], { vol: 0.8 }); c.flag('kowalski_pills'); await c.lines([k('Danke, Junge. Im Zählerkasten neben der Tür liegt noch was aus meinem Schützenverein.', 'k3b_g')]); }
+          if (ch === 'ja') { g.inventory.take('pills'); c.sound('pills', [14.2, 36.1, 13.5], { vol: 0.8 }); c.flag('kowalski_pills'); await c.lines([k('Danke, Junge. Im Zählerkasten neben der Tür liegt noch was vom Schützenverein.', 'k3b_g')]); }
           else await c.lines([k('Schon gut. Hätt ich auch gesagt.', 'k3b_h')]);
         }
         c.doc('c3b_zettel');
@@ -481,6 +481,7 @@ export default {
       },
     },
     { id: 'c3b_fackel', when: 'interact:fackel', do: async (c) => { await rettung(c); } },
+    { id: 'c3b_rekeller', when: 'restore:keller', once: false, do: async (c) => { for (const k of ['ilyas', 'mine']) if (c.npc(k)) c.npc(k).follow(); } },
     { id: 'c3b_redach', when: 'restore:dach', once: false, do: async (c) => { c.objective('Zur Fassadengondel an der Südseite des Dachs!'); await c.wait(1.5); await horde(c, 3); } },
     {
       id: 'c3b_gondel', when: 'interact:gondel_ab', once: false, do: async (c) => {
@@ -504,8 +505,7 @@ export default {
         for (const d of HOF) if (!g.state.removed.has(d.id) && !c.zombie(d.id)) c.spawn({ ...d });
         await gd.go(3, { speed: 2.6, accel: 0.8 }); c.stopLoop('gondel_m', 0.3); c.sound('door_metal', [57.5, 3.4, 28], { vol: 0.7 }); gd.setGate('sued', true);
         c.flag('gondelY', 3); c.flag('im_hof'); delete g.state.flags.fahrt; if (m) m.follow();
-        c.checkpoint('hof');
-        c.objective('Schleich an der Westwand entlang zur Kellertreppe. Das Feuer hat sie angelockt.');
+        c.objective('Schleich an der Westwand entlang zur Kellertreppe. Das Feuer hat sie angelockt.'); c.checkpoint('hof');
         await c.wait(0.8); await c.lines([{ s: 'mine', t: '(flüsternd) Das Feuer lockt sie an. Halt dich links, an der Hauswand.', v: 'm3b_s' }]);
       },
     },
@@ -520,14 +520,13 @@ export default {
         if (m && m.pos.x > 34.5) m.teleport(33.0, 52.6, W);
         c.close('d_aussen', { force: true }); c.lock('d_aussen'); c.rain(false); c.fog(0.045, 2.5); g.audio.stopLoop('amb_d', 1.5); g.audio.stopLoop('brand', 1); g.audio.loop('amb', 'amb_house', { vol: 0.5, bus: 'amb', reverb: false });
         for (const z of [...g.zombies]) if (/^h\d$/.test(z.id)) c.despawn(z.id);
-        c.checkpoint('keller');
+        c.objective('Zurück in den Gang und mit dem Schlüssel durch das Rolltor zur U3.'); c.checkpoint('keller');
         await c.lines([
           { s: 'ilyas', t: 'Ich hab den Knall gehört. Ich dachte, das wart ihr.', v: 'i3b_h' },
           { s: 'sami', t: 'Es gibt keinen Flug mehr. Aber wir haben den Schlüssel.', d: 2.8 },
           { s: 'ilyas', t: 'Dann eben zu Fuß. Wie alle anderen.', v: 'i3b_i' },
         ]);
         if (il) il.follow();
-        c.objective('Zurück in den Gang und mit dem Schlüssel durch das Rolltor zur U3.');
       },
     },
     { id: 'c3b_tor_zu', when: ['locked:d_gate', 'interact:tor'], once: false, do: async (c) => {
@@ -578,15 +577,15 @@ async function rettung(c) {
   await c.wait(3.2); c.look(74, 52, 2, 1.6); await an; c.unlook(); h.yaw = Math.atan2(g.player.pos.x - 66, g.player.pos.z - 7); if (m) m.stay();
   const z = (t, v, d) => ({ s: 'military', name: 'Falke Zwei', t, v, d });
   await c.lines([
-    z('Nordring, hier Falke Zwei. Zwei Personen auf dem Dach. Scheinwerfer drauf.', 'mil_a'),
+    z('Nordring, hier Falke Zwei. Zwei Personen auf dem Dach. Scheinwerfer drauf.', 'heli_a'),
     { s: 'sami', t: 'HIER! Wir sind hier!', d: 1.6 },
-    z('Abgleich läuft … Treffer. Männliche Person ist Proband Null-Eins-Sieben.', 'mil_b'),
-    z('Befehl von oben: Siebzehn nicht aufnehmen. Den holt NEXARA am Kontrollpunkt Nord. Wir drehen ab.', 'mil_c'),
+    z('Abgleich läuft … Treffer. Männliche Person ist Proband Null-Eins-Sieben.', 'heli_b'),
+    z('Befehl von oben: Siebzehn nicht aufnehmen. Den holt NEXARA am Kontrollpunkt Nord. Wir drehen ab.', 'heli_c'),
     { s: 'sami', t: 'HEY! Nehmt wenigstens sie mit!', d: 2 },
   ]);
   const weg = h.fly([[74, 53, 12], [80, 51, 22]], 4.2, { ease: 'in' });
   await c.wait(1.4);
-  c.lines([z('Moment – was ist da hinten los? Er hat sie gebissen! ER HAT SIE GEBISSEN!', 'mil_d')]);
+  c.lines([z('Moment – was ist da hinten los? Er hat sie gebissen! ER HAT SIE GEBISSEN!', 'heli_d')]);
   await weg; h.spin = 5.5; h.aim = null; h.beam.visible = false; h.spot.on = false; h.fire.on = true; h.fire.intensity = 26; c.sound('explosion', [80, 51, 22], { vol: 0.5, rate: 1.5 });
   c.look(77, 34, 32, 2.4);
   await h.fly([[82, 44, 29], [78, 24, 37], [72, 4.5, 40]], 3.6, { ease: 'in', face: false });
@@ -618,14 +617,14 @@ async function horde(c, delay) {
 
 // Gondel klemmt vor dem 7. Stock: Mine kurbelt, aus dem Fenster kommen sie einzeln. Wer kaum Munition hat, bekommt weniger Gegner.
 async function kurbel(c, gd, m) {
-  const g = c.g, ammo = g.weapon.mag + g.weapon.reserve, max = ammo < 6 ? 2 : g.difficulty.id === 'hard' ? 5 : g.difficulty.id === 'easy' ? 3 : 4;
+  const g = c.g, ammo = g.weapon.mag + g.weapon.reserve, max = ammo < 6 || g.difficulty.id === 'easy' ? 2 : g.difficulty.id === 'hard' ? 5 : 3;
   if (m) { m.goTo(58.3, 27.4); }
   c.sound('glass_wall', [57.5, 19, 25.5], { vol: 1 }); await c.wait(1.1); c.sound('glass_wall', [56.8, 19, 25.5], { vol: 1, rate: 0.85 }); await c.wait(1.0);
   c.breakGlass('g_fenster'); c.sound('glass_break', [57.5, 19, 25.5], { vol: 1 }); c.sting(); gd.setGate('nord', true);
-  const T = 24; let t = 0, n = 0, next = 0;
+  const T = 26; let t = 0, n = 0, next = 0;
   c.boss('Handkurbel', 0, 1);
   while (t < T) {
-    if (t >= next && n < max) { n++; next = t + (T - 5) / max; c.wake('w' + n, 'chase'); }
+    if (t >= next && n < max) { n++; next = t + (T - 4) / max; c.wake('w' + n, 'chase'); }
     await c.wait(0.25); t += 0.25; if (Math.floor(t * 4) % 6 === 0) c.sound('cable', [58.3, 19, 27.4], { vol: 0.35, rate: 1.6 });
     c.boss('Handkurbel', Math.min(1, t / T), 1);
   }

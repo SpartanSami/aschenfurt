@@ -183,7 +183,7 @@ export default {
         c.g.hud.toast(`Drehkreuze: ${c.g.input.key('vault')} klettern`);
       },
     },
-    { id: 'c4_stairs', when: 'enter:stairs', do: async (c) => { c.checkpoint('platform'); await c.wait(3); await c.lines([{ s: 'ilyas', t: 'Der Bahnsteig ist eingestürzt. Da vorne. Wir müssen durch den Zug.', v: 'i4_a' }]); c.objective('Der Bahnsteig ist eingestürzt – gehe durch Zug 3117.'); } },
+    { id: 'c4_stairs', when: 'enter:stairs', do: async (c) => { c.checkpoint('platform'); await c.wait(3); await c.lines([{ s: 'ilyas', t: 'Der Bahnsteig ist eingestürzt. Wir müssen durch den Zug.', v: 'i4_a' }]); c.objective('Der Bahnsteig ist eingestürzt – gehe durch Zug 3117.'); } },
     {
       id: 'c4_train', when: 'enter:train', do: async (c) => {
         c.msg('unknown', 'UNBEKANNT', 'Im Zug sitzen noch Fahrgäste. Weck sie nicht. Kein Licht.');
@@ -198,7 +198,7 @@ export default {
         c.close('d_betrieb');
         await c.wait(1.5);
         await c.lines([
-          { s: 'ilyas', t: 'Wartet. Bevor wir da in den Tunnel gehen … ich muss euch was sagen.', v: 'i4_b' },
+          { s: 'ilyas', t: 'Wartet. Vor dem Tunnel … ich muss euch was sagen.', v: 'i4_b' },
           { s: 'ilyas', t: 'Montagnacht. 03:17. Ich habe ARGUS abgeschaltet. Vier Minuten.', v: 'i4_c' },
           { s: 'ilyas', t: 'Jemand hat mich bezahlt. Anonym. Er wollte die EVE-Daten – für eine unabhängige Klinik. Für Kinder wie meine Defne.', v: 'i4_d' },
           { s: 'ilyas', t: 'Ich wusste nicht, dass die Schleusen von Sektion C an ARGUS hängen. Dass sie aufgehen, wenn er schläft.', v: 'i4_e' },
@@ -215,7 +215,7 @@ export default {
         c.flag('ilyas_judged', ch);
         if (ch === 'forgive') await c.lines([{ s: 'ilyas', t: '… Danke. Das hat noch keiner zu mir gesagt.', v: 'i4_h' }]);
         else await c.lines([{ s: 'ilyas', t: 'Ja. Und dafür werde ich geradestehen. Aber nicht heute. Nicht hier unten.', v: 'i4_i' }]);
-        await c.lines([{ s: 'ilyas', t: 'Die Daten sind hier drauf. Phase eins, Phase zwei, 017. Alles. Wenn wir rauskommen, geht das an die Presse.', v: 'i4_j' }]);
+        await c.lines([{ s: 'ilyas', t: 'Die Daten sind hier drauf. Phase eins, Phase zwei, 017. Alles. Das geht an die Presse.', v: 'i4_j' }]);
         c.flag('drive_known');
         c.checkpoint('betrieb');
         c.objective('Durch den Tunnel zur Station Marktplatz.');

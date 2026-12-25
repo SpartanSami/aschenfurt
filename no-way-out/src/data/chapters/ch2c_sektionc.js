@@ -259,7 +259,7 @@ export default {
         await c.wait(0.6);
         await c.lines([
           { s: 'mine', t: 'Das Kryolabor. Der Strom ist seit drei Tagen weg … die Kammern tauen auf.', v: 'm2c_g' },
-          { s: 'mine', t: 'Ich gehe an die Konsole und versuche, die Kühlung wieder hochzufahren. Such du die Treppe.', v: 'm2c_h' },
+          { s: 'mine', t: 'Ich fahre die Kühlung wieder hoch. Such du die Treppe.', v: 'm2c_h' },
         ]);
       },
     },
@@ -284,7 +284,7 @@ export default {
         c.boss(NAME, 1, 3);
         c.objective('Locke den Koloss in einen blauen Ring und öffne das Kryoventil. (0/3)');
         await c.wait(1.1); c.unlook();
-        await c.lines([{ s: 'mine', t: 'Das ist Vier! Kugeln spürt er kaum – er braucht Kälte!', v: 'm2c_i' }, { s: 'mine', t: 'Die Kryoventile! Lock ihn unter eine Düse, in den blauen Ring, und zieh den Hebel! Ich halte den Druck!', v: 'm2c_j' }]);
+        await c.lines([{ s: 'mine', t: 'Das ist Vier! Kugeln spürt er kaum – er braucht Kälte!', v: 'm2c_i' }, { s: 'mine', t: 'Die Kryoventile! Lock ihn in einen blauen Ring und zieh den Hebel! Ich halte den Druck!', v: 'm2c_j' }]);
         g.hud.toast('Vor jedem Ansturm brüllt er: Weich zur Seite aus! Kracht er gegen eine Wand, ist er kurz benommen.', 7);
       },
     },
@@ -321,7 +321,7 @@ export default {
       id: 'c2c_hit1', when: 'koloss:hit1', do: async (c) => {
         c.boss(NAME, 2 / 3, 3); c.objective('Locke den Koloss in einen blauen Ring und öffne das Kryoventil. (1/3)');
         await c.wait(1.4);
-        await c.lines([{ s: 'mine', t: 'Es wirkt! Er taut gleich wieder auf – nimm das nächste Ventil!', v: 'm2c_l' }]);
+        await c.lines([{ s: 'mine', t: 'Es wirkt! Schnell, das nächste Ventil!', v: 'm2c_l' }]);
       },
     },
     {
@@ -329,7 +329,7 @@ export default {
         c.boss(NAME, 1 / 3, 3); c.objective('Locke den Koloss in einen blauen Ring und öffne das Kryoventil. (2/3)');
         await c.wait(1.6);
         c.sound('power_down', null, { vol: 0.9 }); c.power('halle', false); c.lightMode('notlicht', 'strobe');
-        await c.lines([{ s: 'mine', t: 'Die Sicherungen fliegen raus! Noch einmal, Sami – einmal noch!', v: 'm2c_m' }]);
+        await c.lines([{ s: 'mine', t: 'Die Sicherungen fliegen raus! Einmal noch, Sami!', v: 'm2c_m' }]);
       },
     },
     { id: 'c2c_wand', when: 'koloss:wall', do: async (c) => { await c.wait(0.3); c.say('mine', 'Er ist benommen! Jetzt!', { d: 1.8, v: 'm2c_n' }); } },

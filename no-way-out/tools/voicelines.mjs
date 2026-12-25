@@ -14,6 +14,12 @@ for (const f of fs.readdirSync('src/data/chapters')) {
   const re = /\{\s*s:\s*'(\w+)'(?:,\s*name:\s*'[^']*')?,\s*t:\s*'((?:[^'\\]|\\.)*)',\s*v:\s*'(\w+)'/g;
   let m;
   while ((m = re.exec(src))) if (want.has(m[1])) out.set(m[3], { id: m[3], s: m[1], t: m[2].replace(/\\'/g, "'") });
+  for (const q of src.matchAll(/\bsay\('(\w+)', '((?:[^'\\]|\\.)*)', \{[^}]*?v: '(\w+)'/g)) if (want.has(q[1])) out.set(q[3], { id: q[3], s: q[1], t: q[2].replace(/\\'/g, "'") });
+  // Kurzschreibweise innerhalb einer Szene: const k = (t, v) => ({ s: 'kowalski', t, v })
+  for (const d of src.matchAll(/const (\w+) = \(t, v(?:, d)?\) => \(\{ s: '(\w+)'/g)) if (want.has(d[2])) {
+    const rk = new RegExp('\\b' + d[1] + "\\('((?:[^'\\\\]|\\\\.)*)', '(\\w+)'", 'g'); let q;
+    while ((q = rk.exec(src))) out.set(q[2], { id: q[2], s: d[2], t: q[1].replace(/\\'/g, "'") });
+  }
 }
 const list = [...out.values()];
 fs.writeFileSync('tools/out/voicelines.json', JSON.stringify(list, null, 1));
