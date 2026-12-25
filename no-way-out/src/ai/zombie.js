@@ -579,6 +579,7 @@ export class Zombie {
     return false;
   }
   die(head) {
+    this._stopFeed();
     const game = this.game, m = this.model;
     this.dead = true; this.alive = false; this.deadT = 0;
     this.cmd = null; this.speed = 0;

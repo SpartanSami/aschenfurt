@@ -58,7 +58,9 @@ export class Keypad {
     } else {
       this.box.classList.remove('bad'); void this.box.offsetWidth; this.box.classList.add('bad');
       g.audio.play('key_bad', { vol: 0.6 });
-      c.lockT = 0.55; c.text = '';
+      c.lockT = 0.55; c.text = ''; c.fails = (c.fails || 0) + 1;
+      // Nach drei Fehlversuchen hilft ein deutlicher Hinweis weiter – niemand soll an einem Schloss hängen bleiben
+      if (c.fails >= 3 && c.hint) { const n = this.el.querySelector('.kp-note'); n.textContent = c.hint; n.classList.add('strong'); }
       setTimeout(() => { if (this.cur === c) this._draw(); }, 350);
     }
   }

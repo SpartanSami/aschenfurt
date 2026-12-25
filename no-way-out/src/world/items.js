@@ -99,11 +99,11 @@ export function makeItemMesh(type) {
       add(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 10), colorMat(0x555555, 0.3, 0.6), 0, 0.022, 0.02);
       break;
     case 'bottle':
-      add(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 10), colorMat(0x2f5a2a, 0.05, 0.1, { transparent: true, opacity: 0.85 }), 0, 0.1, 0);
-      add(new THREE.CylinderGeometry(0.012, 0.03, 0.08, 10), colorMat(0x2f5a2a, 0.05, 0.1, { transparent: true, opacity: 0.85 }), 0, 0.24, 0);
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 22), colorMat(0x2f5a2a, 0.05, 0.1, { transparent: true, opacity: 0.85 }), 0, 0.1, 0);
+      add(new THREE.LatheGeometry([[0.035, 0], [0.034, 0.012], [0.028, 0.028], [0.016, 0.046], [0.0125, 0.06], [0.0125, 0.082], [0.0145, 0.083], [0.0145, 0.09], [0.011, 0.091]].map(([a, b]) => new THREE.Vector2(a, b - 0.04)), 22), colorMat(0x2f5a2a, 0.05, 0.1, { transparent: true, opacity: 0.85 }), 0, 0.24, 0);
       break;
     case 'can':
-      add(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 12), colorMat(0xb02a2a, 0.3, 0.7), 0, 0.06, 0);
+      add(new THREE.LatheGeometry([[0, 0], [0.026, 0], [0.033, 0.008], [0.033, 0.106], [0.027, 0.118], [0.026, 0.121], [0.0245, 0.117], [0, 0.117]].map(([a, b]) => new THREE.Vector2(a, b - 0.06)), 22), colorMat(0xb02a2a, 0.3, 0.7), 0, 0.06, 0);
       break;
     case 'serum':
       add(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 10), colorMat(0x8fd8ff, 0.05, 0, { transparent: true, opacity: 0.8, emissive: 0x2a6a8a, emissiveIntensity: 0.6 }), 0, 0.035, 0);

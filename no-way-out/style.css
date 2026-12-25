@@ -24,7 +24,7 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 4p
 .hud-hold circle { fill: none; stroke-width: 2.5; }
 .hud-hold .bg { stroke: rgba(255,255,255,.15); }
 .hud-hold .fg { stroke: #fff; stroke-dasharray: 94.2; stroke-dashoffset: 94.2; transform: rotate(-90deg); transform-origin: 50% 50%; }
-.hud-subs { left: 50%; bottom: 9%; transform: translateX(-50%); width: min(880px, 88vw); text-align: center; }
+.hud-subs { left: 50%; bottom: 9%; transform: translateX(-50%); width: min(880px, calc(100vw - 400px)); min-width: 300px; text-align: center; }
 .hud-subs .sub-line { margin-top: 6px; padding: 5px 12px; display: inline-block; background: rgba(0,0,0,.55); border-radius: 4px; font-size: 18px; line-height: 1.35; color: #f0f2f4; transition: opacity .5s; }
 .hud-subs[data-size="s"] .sub-line { font-size: 15px; }
 .hud-subs[data-size="l"] .sub-line { font-size: 23px; }
@@ -416,6 +416,7 @@ body.is-touch .hud-choice .opts { gap: 8px; margin-bottom: auto; }
 .kp-keys button:active { transform: translateY(2px); box-shadow: none; }
 .kp-keys button.ok { background: linear-gradient(#2f7a52, #1f5538); } .kp-keys button.del { background: linear-gradient(#7a4a3a, #553025); }
 .kp-keys button.padsel { outline: 2px solid var(--accent); }
+.kp-note.strong { color: #ffd98a; }
 .kp-note { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: #b4bcc3; text-align: center; }
 @media (max-height: 480px) and (orientation: landscape) {
   .keypad { width: min(560px, 94vw); display: grid; grid-template-columns: 1fr 1.15fr; grid-template-rows: auto auto 1fr; column-gap: 22px; padding: 14px 18px; }

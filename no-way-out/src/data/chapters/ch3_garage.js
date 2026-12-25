@@ -158,7 +158,7 @@ export default {
 
   onLoad(c, info) {
     const g = c.g;
-    if (!info.restored) c.setClock('05:02');
+    if (!info.restored) c.setClock('05:09');
     // Mine folgt
     if (!c.npc('mine')) c.addNpc('mine', 6.5, 31.5, { mode: 'follow' });
     // İlyas im Häuschen

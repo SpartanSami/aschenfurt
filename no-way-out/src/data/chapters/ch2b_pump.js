@@ -288,10 +288,10 @@ export default {
     },
     {
       id: 'c2b_exit', when: 'enter:exit', do: async (c) => {
-        c.msg('unknown', 'UNBEKANNT', 'Parkhaus Am Klinikum. Ebene minus drei. Achte auf die Autos.');
+        c.msg('unknown', 'UNBEKANNT', 'Die Tür zum Parkhaus ist zugeschweißt. Brenner war schneller. Aber deine Pumpen laufen – das Wasser gibt gerade einen anderen Weg frei.');
         await c.wait(1.5);
-        c.setClock('05:02');
-        await c.endChapter('ch3');
+        c.setClock('05:00');
+        await c.endChapter('ch2c');
       },
     },
   ],

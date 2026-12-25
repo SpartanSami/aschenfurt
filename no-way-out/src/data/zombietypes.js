@@ -44,6 +44,14 @@ export const ZOMBIE_TYPES = {
   },
   // Kriecher: ohne Beine, zieht sich mit den Armen über den Boden. Sehr langsam, aber flach und in dunklen
   // Ecken leicht zu übersehen – greift nach den Knöcheln. Hält weniger aus.
+  // Probanden der Phase I: seit Monaten überschrieben, von Wucherungen gezeichnet – langsam, aber zäh
+  phase1: {
+    name: 'Proband Phase I', outfit: 'patient', growths: true, hpMul: 1.5,
+    walk: 0.45, chase: 1.25, turn: 1.4, turnChase: 3.6,
+    sight: 12, fov: 110, hearing: 1.15, detect: 0.95,
+    reach: 1.2, windup: 0.65, grab: 0.45, damage: 30,
+    wake: 3.2, getup: 2.4, alertDelay: 0.8, search: 11, callRadius: 7, bash: 1.3,
+  },
   // Proband 004 aus Sektion C (Bossgegner, eigene Klasse in ai/boss.js)
   koloss: {
     name: 'Koloss', outfit: 'koloss', skin: 'koloss', hairStyle: 'none', boss: true, bulk: true, growths: true, scale: 1.36, voice: 'koloss',

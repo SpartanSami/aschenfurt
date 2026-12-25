@@ -301,6 +301,48 @@ Kontamination? Da unten liegt alles, was aus Sektion C rausgeschwemmt wurde. Die
 04:50 – Wenn ich den Notstrom einschalte, geht der Alarm los. Dann wissen sie, wo ich bin.
 05:10 – Sie kommen durch das Wasser`,
   },
+  c2c_dienst: {
+    title: 'Dienstbuch Sektion C', where: 'Wachraum Sektion C', kind: 'log',
+    body: `So., 09.11. – Nachtdienst: Hartwig
+
+22:00 – Übernahme. Alle ruhig. Kammer 4 schlägt gegen das Glas, wie immer bis zur Durchsage um fünf.
+23:30 – Kammer 2 und 5 bleiben **frei**, bitte nicht mehr als Lager benutzen!!
+
+# Neuer Code Kryolabor
+Wird bei jeder Verlegung geändert. Regel: **die Nummern der belegten Kammern, von klein nach groß.** Lampe rot = belegt.
+
+> Darunter, andere Handschrift:
+Das ist der dämlichste Code, den ich je gesehen habe. Aber Dr. Brenner findet ihn „einprägsam“.`,
+  },
+  c2c_004: {
+    title: 'Verlaufsbogen Proband 004', where: 'Kammer 3', kind: 'file',
+    body: `Proband: **004** – [[Reuter]], Jonas, 38 J., Gerüstbauer
+
+Woche 15: Überschreibung.
+Woche 19: Zunahme Muskel- und Knochenmasse. 142 kg.
+Woche 24: 188 kg. Gurte gerissen. Schusswaffen zeigen **kaum Wirkung**.
+Woche 26: Pfleger T. schwer verletzt.
+
+# Maßnahme
+Unter **−40 °C** kommt der Stoffwechsel vollständig zum Stillstand. Verlegung in **Kryokammer 4**. Notfallkühlung über die drei Wandventile im Kryolabor möglich.
+
+> Handschriftlich, M. A.: „Er hat heute noch einmal seinen Namen an die Wand geschrieben.“`,
+  },
+  c2c_flut: {
+    title: 'Anweisung 11/7', where: 'Leitstand Kryolabor', kind: 'email',
+    body: `Von: Dr. Konrad Brenner (Sicherheit)
+An: Leitstand U4
+Datum: Di., 11.11., 03:52
+
+1. Pumpen P1–P3 bleiben aus. **Ebene U4 wird geflutet.** Sektion C hat es nie gegeben.
+2. Notausgang Parkhaus von außen verschweißen.
+3. Etwaige Zeugen werden **nicht** evakuiert.
+4. Ausnahme: **Proband 017.** Lebend zum Kontrollpunkt Nord. Dr. Aksoy ist unterrichtet.
+
+Diese Nachricht ist nach Kenntnisnahme zu löschen.
+
+K. B.`,
+  },
   // ---------------- Kapitel 3 ----------------
   c3_zettel: {
     title: 'Zettel unter dem Scheibenwischer', where: 'Parkhaus · Ebene −3', kind: 'note',

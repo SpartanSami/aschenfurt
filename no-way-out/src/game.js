@@ -468,7 +468,8 @@ export class Game {
       if (!m.isMesh || !m.visible) return;
       let g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
       if (g.index) g = g.toNonIndexed();
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));   // Materialien der Figuren nutzen Vertexfarben
       if (!byMat.has(m.material)) byMat.set(m.material, []);
       byMat.get(m.material).push(g);
     });

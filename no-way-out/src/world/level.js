@@ -5,6 +5,7 @@ import { F } from './grid.js';
 import { Batcher } from './batcher.js';
 import { PROPS, PropCtx, boxGeo } from './props.js';
 import './props2.js';
+import './props3.js';
 import { buildClutter } from './clutter.js';
 import { LightShafts } from '../render/shafts.js';
 import { getMat, colorMat, emissiveMat, decalMat, signMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
@@ -369,7 +370,7 @@ export class Level {
     const g = this.grid;
     const cell = g.idx(Math.floor(l.x), Math.floor(l.z));
     const y = l.y ?? (g.inb(Math.floor(l.x), Math.floor(l.z)) ? g.ceilY[cell] - 0.04 : 2.9);
-    const mats = [];
+    const mats = l.mats ? [...l.mats] : [];
     const meshType = l.mesh || kind.mesh;
     const color = l.color ?? kind.color;
     if (meshType !== 'none') {

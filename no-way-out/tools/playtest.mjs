@@ -53,6 +53,7 @@ await page.evaluate(() => {
   // Läuft zu (x,z). Gibt true/false zurück.
   A.goto = async (x, z, o = {}) => {
     const game = g(), p = game.player, G = game.level.grid;
+    if (p.mode === 'dead' || game.mode === 'dead') throw new Error('TOT');
     let path = A.path(x, z);
     if (!path) { A.log('KEIN PFAD nach', x, z, 'von', p.pos.x.toFixed(1), p.pos.z.toFixed(1)); return false; }
     let i = 1, t = 0, lastProg = 0, best = 1e9;
@@ -61,6 +62,7 @@ await page.evaluate(() => {
       A.tick();
       if (gm.mode !== 'play') return;
       if (p.mode !== 'normal') { gm.keyUp('KeyW'); return; }
+      if (A.fight && A.defend(gm)) { gm.keyUp('KeyW'); lastProg = t; return; }
       t += 1 / 30;
       const wp = i < path.length ? { x: path[i].x + 0.5, z: path[i].y + 0.5 } : { x, z };
       if (i >= path.length - 1) { wp.x = x; wp.z = z; }
@@ -92,7 +94,25 @@ await page.evaluate(() => {
     return true;
   };
   A.tick = () => { const gm = g(); if (gm.phone.incoming && Math.random() < 0.3) gm.tap('KeyE'); if (gm.docs.isOpen()) gm.docs.close(); if (gm.qte && Math.random() < 0.5) gm.tap(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); if (gm.camView) gm.tap('KeyE'); if (gm.modal === 'choice' && gm.hud.choiceState) { const st = gm.hud.choiceState; gm.hud.choiceState = null; st.done(A.choicePick ? A.choicePick(st.options) : st.options[0].id); } };
-  A.wait = (s) => g().simulateAsync(s, 1 / 30, () => { A.tick(); });
+  // Verteidigung wie ein geübter Mensch: Verfolger auf kurze Distanz anvisieren (mit Reaktionszeit und Zielfehler), schießen, sich verbinden
+  A.shots = 0; A.minHp = 100;
+  A.defend = (gm) => {
+    const p = gm.player, w = gm.weapon; A.minHp = Math.min(A.minHp, p.hp);
+    let best = null, bd = 9;
+    for (const z of gm.zombies) { if (!z.alive || z.dead || z.def.protect || z.def.type === 'koloss' || !['chase', 'attack', 'alert', 'search'].includes(z.state)) continue; const d = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z); if (d < bd && gm.level.grid.los(p.pos.x, p.pos.z, z.pos.x, z.pos.z)) { bd = d; best = z; } }
+    if (best && w.has && (w.mag > 0 || w.reserve > 0) && !p.heal) {
+      A._react = (A._react || 0) + 1 / 30;
+      const tx = best.pos.x, ty = best.pos.y + 1.25, tz = best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);
+      p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + e; p.pitch = Math.atan2(ty - (p.pos.y + p.eyeHeight), bd) + e * 0.6;
+      gm.input.keys.add('AimHold'); w.aimT = Math.min(1, A._react * 3);
+      if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true); w.fire(gm.input); if (w.mag < m) A.shots++; A._gap = 0; }
+      return true;
+    }
+    A._react = 0;
+    if (!best && p.hp < 55 && !p.heal && gm.inventory && ['medkit', 'bandage'].some((k) => gm.inventory.count(k) > 0)) { gm.tap('KeyH'); return true; }
+    return !!p.heal;
+  };
+  A.wait = (s) => g().simulateAsync(s, 1 / 30, (gm) => { A.tick(); if (A.fight && gm.mode === 'play' && gm.player.mode === 'normal') A.defend(gm); });
   // Anvisieren wie ein Spieler: Blick auf den Punkt richten, dann muss die Zielsuche des Spiels genau dieses
   // Ziel liefern. So fallen Dinge auf, die ein Mensch gar nicht anwählen kann (zu weit, verdeckt, ausgenommen).
   A.aim = (pos) => {
@@ -139,10 +159,11 @@ async function runChapter(ch, first = true) {
   await page.waitForFunction((c) => window.NWO.mode === 'play' && window.NWO.chapter && window.NWO.chapter.id === c, ch, { timeout: 90000 });
   if (SEQ && !first) { const st = await page.evaluate(() => ({ frags: window.NWO.state.fragments.size, serum: window.NWO.inventory.has('serum'), flags: Object.keys(window.NWO.state.flags).filter((k) => !k.startsWith('read:') && !k.startsWith('used:')).length, hp: window.NWO.player.hp, npcs: window.NWO.npcs.filter((n) => n.active).map((n) => n.id) })); console.log('Übernommener Zustand:', JSON.stringify(st)); }
   await page.evaluate((god) => { window.NWO.godMode = god; window.NWO.godInvisible = god; window.NWO.noAutoPause = true; }, args.includes('--god'));
+  await page.evaluate((f) => { AUTO.fight = f; AUTO.shots = 0; AUTO.minHp = 100; }, args.includes('--fight'));
   const t0 = await page.evaluate(() => window.NWO.time || 0);
   let ok = true;
   for (const [k, step] of route.entries()) {
-    const res = await page.evaluate(`(async () => { ${step.js.replace(/__CHOICE__/g, process.env.CHOICE || 'hope')} })()`);
+    const res = await page.evaluate(`(async () => { try { return await (async () => { ${step.js.replace(/__CHOICE__/g, process.env.CHOICE || 'hope')} })(); } catch (e) { if (e.message === 'TOT') return 'gestorben: ' + (NWO.deathKind || ''); throw e; } })()`);
     const st = await page.evaluate(() => window.AUTO.state());
     console.log(`${String(k).padStart(2)} ${step.label.padEnd(36)} -> ${JSON.stringify(res)} | ${st.mode}/${st.pmode} hp${st.hp} @${st.x},${st.z} | ${st.obj}`);
     if (shots) await page.screenshot({ path: `tools/out/pt_${ch}_${k}.png` });
@@ -150,6 +171,7 @@ async function runChapter(ch, first = true) {
   }
   const t1 = await page.evaluate(() => window.NWO.time || 0);
   console.log(`Spielzeit Autopilot ${ch}: ${((t1 - t0) / 60).toFixed(1)} min`);
+  if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
   TIMES.push([ch, (t1 - t0) / 60]);
   return ok;
 }

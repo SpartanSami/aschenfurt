@@ -166,6 +166,22 @@ export class LightSystem {
     return Math.min(1.5, sum);
   }
 
+  // Farbe, Stärke und Hauptrichtung des Lichts an einer Position – damit Hände und Waffe im selben Licht stehen wie der Raum
+  sampleAt(x, y, z, out) {
+    const g = this.grid; let r = 0, gr = 0, b = 0, lx = 0, ly = 0, lz = 0, sum = 0;
+    for (const f of this.fixtures) {
+      if (f.cur <= 0.02 || !f.on || !this.powered(f)) continue;
+      const dx = f.x - x, dz = f.z - z, d2 = dx * dx + dz * dz;
+      if (d2 > f.range * f.range || !g.losLight(f.x, f.z, x, z)) continue;
+      const dy = f.y - y, h = f.y - 1, att = 1 - Math.sqrt(d2) / f.range, w = (f.intensity / 10) * f.cur * att * att / (1 + (d2 + h * h) * 0.15), l = Math.sqrt(d2 + dy * dy) || 1;
+      r += f.color.r * w; gr += f.color.g * w; b += f.color.b * w; lx += dx / l * w; ly += dy / l * w; lz += dz / l * w; sum += w;
+    }
+    const m = Math.max(r, gr, b, 1e-4), n = Math.hypot(lx, ly, lz);
+    out.level = Math.min(1.5, sum); out.r = r / m; out.g = gr / m; out.b = b / m;
+    if (n > 1e-3) { out.x = lx / n; out.y = ly / n; out.z = lz / n; } else { out.x = 0; out.y = 1; out.z = 0; }
+    return out;
+  }
+
   // Für das Sounddesign: flackernde Leuchten in der Nähe (Brummen)
   nearbyBuzz(x, z, r = 6) {
     let best = null, bd = r;
