@@ -229,7 +229,15 @@ input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
 .ending .next { margin-top: 26px; color: #4a5258; font-size: 12px; letter-spacing: .2em; }
 @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
 .credits p { line-height: 1.7; }
-.loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 14px; background: #000; color: var(--dim); letter-spacing: .3em; font-size: 12px; pointer-events: none; }
+.loading { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: flex-start; background: radial-gradient(120% 90% at 78% 18%, #10161b 0%, #05070a 46%, #000 100%); color: var(--dim); pointer-events: none; }
+.ld { width: min(620px, 86vw); padding: 0 0 max(7vh, 26px) max(6vw, 28px); }
+.ld-ch { font-size: 12px; letter-spacing: .42em; color: var(--accent2); }
+.ld-name { margin-top: 8px; font-size: clamp(26px, 4.6vw, 46px); font-weight: 300; letter-spacing: .06em; color: #e6eaee; line-height: 1.12; }
+.ld-tag { margin-top: 8px; font-size: 13px; letter-spacing: .1em; }
+.ld-bar { margin-top: 26px; height: 2px; background: #1b2126; overflow: hidden; }
+.ld-bar i { display: block; height: 100%; width: 4%; background: var(--accent2); transition: width .25s ease-out; }
+.ld-step { margin-top: 10px; font-size: 11px; letter-spacing: .14em; color: #5d666e; }
+.ld-tip { margin-top: 18px; min-height: 3em; font-size: 15px; line-height: 1.55; color: #aeb6bd; }
 .loading.show { display: flex; }
 .spin { width: 18px; height: 18px; border: 2px solid #333; border-top-color: var(--accent); border-radius: 50%; animation: sp 1s linear infinite; }
 @keyframes sp { to { transform: rotate(360deg); } }

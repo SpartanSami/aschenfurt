@@ -2,7 +2,7 @@
 // Bildschirm-Effekte (Treffer, Verletzung, Überblendungen).
 import * as THREE from 'three';
 import { makeItemMesh } from '../world/items.js';
-import { NOISE } from '../core/config.js';
+import { NOISE, IS_TOUCH } from '../core/config.js';
 import { clamp, damp } from '../core/rng.js';
 
 export class FX {
@@ -146,6 +146,9 @@ export class FX {
     }
     // Bildschirm
     const u = game.renderer.fx;
+    // Tropfen auf der Linse: nur im Regen, mehr beim Blick nach oben; im Trockenen verschwinden sie nach und nach
+    const wet = this.rain && this.rain.visible && game.renderer.quality.drops && !IS_TOUCH ? 0.75 + 0.25 * clamp(Math.sin(game.player.pitch) * 1.6, -1, 1) : 0;
+    u.uDrops.value = damp(u.uDrops.value, wet, wet ? 0.5 : 0.35, dt);
     this.damage = Math.max(0, this.damage - dt * 1.4);
     const pl = game.player;
     const inj = pl.injury;

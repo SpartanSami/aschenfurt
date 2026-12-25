@@ -14,8 +14,8 @@ for (const [ch, views] of Object.entries(plan)) {
   let i = 0; const ts = [];
   for (const v of views) {
     const t2 = Date.now();
-    const r = await pg.evaluate((v) => { const g = window.NWO; g.fx.fade = 0; g.fx.fadeTo(0, 0.01); if (v.x !== undefined) g.player.spawn(v.x, v.z, v.yaw || 0); if (v.pitch !== undefined) g.player.pitch = v.pitch; if (v.flash !== undefined) { g.player.flashlight = !!v.flash; g.hands.setFlashlight(!!v.flash); } let r = null; if (v.js) r = eval(v.js); window.__step(v.n || 4); return r ?? null; }, v);
-    if (r !== null) console.log('  JS', ch, i, JSON.stringify(r).slice(0, 1500)); if (v.shot !== false) await pg.screenshot({ path: `${process.env.OUT || root + '/tools/out'}/${prefix}_${ch}_${i}.png`, timeout: 60000 }); ts.push(Date.now() - t2); i++;
+    const r = await pg.evaluate((v) => { const g = window.NWO; g.fx.fade = 0; g.fx.fadeTo(0, 0.01); if (v.x !== undefined) g.player.spawn(v.x, v.z, v.yaw || 0); if (v.pitch !== undefined) g.player.pitch = v.pitch; if (v.flash !== undefined) { g.player.flashlight = !!v.flash; g.hands.setFlashlight(!!v.flash); } let r = null; if (v.js) r = eval(v.js); window.__step(v.n || 4); const im = v.dom || v.shot === false ? null : g.canvas.toDataURL('image/png'); return [r ?? null, im]; }, { ...v, dom: v.dom || process.env.HUD === '1' });
+    if (r[0] !== null) console.log('  JS', ch, i, JSON.stringify(r[0]).slice(0, 1500)); const fn = `${process.env.OUT || root + '/tools/out'}/${prefix}_${ch}_${i}.png`; if (r[1]) fs.writeFileSync(fn, Buffer.from(r[1].slice(22), 'base64')); else if (v.shot !== false) await pg.screenshot({ path: fn, timeout: 180000 }); ts.push(Date.now() - t2); i++;
   }
   const info = await pg.evaluate(() => { const r = window.NWO.renderer.r.info; return `${r.render.calls} Aufrufe, ${Math.round(r.render.triangles / 1000)}k Dreiecke, ${r.programs.length} Programme, ${r.memory.geometries} Geo, ${r.memory.textures} Tex`; }); console.log(`${ch}: geladen ${(tl / 1000).toFixed(1)} s, Bilder ${ts.map((x) => (x / 1000).toFixed(1)).join('/')} s · ${info} · ${t()}`);
 }

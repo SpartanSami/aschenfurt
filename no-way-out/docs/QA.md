@@ -71,7 +71,30 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 | Abschlusstests mit dem Produktions-Build | ✅ **gesamte Kampagne am Stück** (alle acht Abschnitte, 34,3 Minuten Autopilot-Spielzeit, Geheimnis-Ende, keine Fehler, 0 nicht anwählbare Interaktionen), QA-Skript, Waffentest |
 | Ausgelieferte Dateien (Einzeldatei und Artefakt-Seite) auf emuliertem Android-Handy | ✅ quer: neues Spiel läuft, Anzeige sichtbar, Knöpfe Ducken · Lampe · Handy · Benutzen · hoch: Hinweis „Bitte das Handy quer halten“ und Pause · zurück quer: Hinweis weg, Weiterspielen |
 
+## Runde „Großer Ausbau“ (PC, Controller, neue Abschnitte, Stimmen)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Alle zehn Abschnitte einzeln, unverwundbar | ✅ 1: 4,1 · 1·2: 3,9 · 2: 4,4 · 2·2: 4,8 · 2·3 (Sektion C): 3,6 · 3: 3,0 · 3·2 (Hochhaus): @@3B@@ · 4: 3,6 · 4·2: 3,0 · 5: 3,8 Minuten Autopilot-Spielzeit, keine Skriptfehler, jede Interaktion wie von einem Spieler anwählbar |
+| Alle vier Ausgänge in Kapitel 5 | ✅ Hoffnung · İlyas bleibt · Sami bleibt · Geheimnis |
+| **Gesamte Kampagne am Stück** (zehn Abschnitte, Zustand wird übernommen) | @@SEQ@@ |
+| Ohne Unverwundbarkeit (Mittel) | @@FIGHT@@ |
+| Fünf Tresore (`tools/safes.mjs`) | ✅ Hinweise lesbar, falscher Code bleibt zu, richtiger öffnet, Inhalt kommt an, Erfolg „Panzerknacker“ |
+| Xbox-Controller, simuliert (`tools/padtest.mjs`) | @@PAD@@ |
+| Touch-Steuerung nach dem Umbau (Pixel-Größe quer) | @@TOUCH@@ |
+| Sichtberechnung (was hinter Wänden liegt, wird nicht gezeichnet) | @@VIS@@ |
+| Stimmen von Mine, İlyas, Kowalski, Funk | ✅ gemessen: Sprechtempo 14–16 Zeichen/s, gleiche Lautheit, Tonhöhe passend zur Figur · ⚠️ nicht angehört. Fünf Zeilen fehlen noch (Untertitel vorhanden) |
+| Mund bewegt sich zur Stimme, Stimme kommt vom Ort der Figur | ✅ Pegel und Position geprüft |
+| Shader vorab übersetzen (Ladebildschirm) | @@WARM@@ |
+| Ausgelieferte Einzeldatei | @@FILE@@ |
+
 ## Behobene Fehler (Auswahl)
+- **Drei Sprechszenen brachen ab** (Vorraum im Institut, Fernsehwand in der Passage, Lautsprecher in der Stadt): Nach dem Einbau der räumlichen Stimmen kam eine Positionsangabe in anderer Form an und löste einen Skriptfehler aus. Der Autopilot fand das, behoben.
+- **Hochhaus:** Die Fassadengondel war nur durch ein 13 cm hohes Geländer erreichbar, die Außentreppe zum Keller hatte eine unsichtbare Decke. Beides behoben, der Abschnitt ist durchspielbar. Nach dem Laden an zwei Speicherpunkten stand noch das alte Ziel da, und İlyas blieb zurück; auch das stimmt jetzt.
+- Der Angriff während der Gondelfahrt war auf „Mittel“ kaum zu überleben. Es greifen weniger Gegner gleichzeitig an, bei wenig Munition noch weniger.
+- **Weste und Kittel lagen grau im eigenen Schatten.** Die Flächen zeigten nach innen. `tools/wind.mjs` prüft das jetzt für alle Kleidungsteile.
+- Ein einzelner ungültiger Bildpunkt konnte über den Leucht-Filter das ganze Bild schwarz färben. Ungültige Werte werden jetzt abgefangen.
+- Manche Knöpfe im Spiel ließen sich nur einmal benutzen, auch wenn beim ersten Mal nichts passierte (z. B. Torsteuerung ohne Strom). Sie bleiben jetzt benutzbar und sagen, was fehlt.
 - **Die gesamte Bildschirmanzeige war seit der ersten Version unsichtbar.** Ziel, Untertitel, Bedienhinweise, Nachrichten- und Anrufhinweis, „Losreißen!“, Entscheidungen und Kapiteltitel wurden berechnet, aber nie gezeigt: Die Grundregel im Stylesheet lautete „display: none“, und das Einblenden setzte nur einen leeren Wert. Aufgefallen ist es nie, weil alle Tests die Logik prüften (z. B. „Text des Hinweises stimmt“) und kein Test nachsah, ob der Text wirklich auf dem Bildschirm steht. Jetzt gibt es dafür Bildschirmfotos aller Anzeigen.
 - **Der Lastenaufzug im Keller (Kapitel 1·2) ließ sich von Spielern nicht benutzen.** Aufzugtüren waren von der Zielsuche ausgenommen, der Testpilot öffnete die Tür aber direkt. Verriegelte Aufzüge und Rolltore lassen sich jetzt ansehen (der Grund wird angezeigt) und mit der passenden Karte öffnen. Der Testpilot benutzt für alle Interaktionen dieselbe Zielsuche wie ein Spieler.
 - **Kapitelanfang als Sackgasse:** In Kapitel 2, 3, 4 und 5 enthielt der Start-Speicherstand schon den Merker „Einstieg gelaufen“. Wer vor dem nächsten Checkpoint starb oder das Kapitel über die Kapitelwahl öffnete, bekam keinen Einstieg mehr; in Kapitel 2 blieb die Aufzugtür zu. Der Start-Speicherstand wird jetzt vor dem Einstieg angelegt, ältere Speicherstände werden bereinigt.

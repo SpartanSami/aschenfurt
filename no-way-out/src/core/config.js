@@ -159,8 +159,8 @@ export function saveSettings(s) {
 
 export const QUALITY = {
   low: { pixelRatio: 0.75, shadow: 512, lights: 6, gridShadow: false, msaa: 0, bloom: false, texSize: 256, clutter: 0.6, surf: 0, photo: 512 },
-  medium: { pixelRatio: 1.0, shadow: 1024, lights: 8, gridShadow: true, msaa: 0, bloom: true, texSize: 512, surf: 1, photo: 1024, key: 1 },
-  high: { pixelRatio: 1.0, shadow: 2048, lights: 12, gridShadow: true, msaa: 4, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 2, mirror: 0.4, aniso: 8 },
+  medium: { pixelRatio: 1.0, shadow: 1024, lights: 8, gridShadow: true, msaa: 0, bloom: true, texSize: 512, surf: 1, photo: 1024, key: 1, drops: 1 },
+  high: { pixelRatio: 1.0, shadow: 2048, lights: 12, gridShadow: true, msaa: 4, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 2, mirror: 0.4, aniso: 8, drops: 1 },
   // für schnelle Grafikkarten
-  ultra: { pixelRatio: 1.0, shadow: 4096, lights: 16, gridShadow: true, msaa: 8, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 3, mirror: 0.75, aniso: 16 },
+  ultra: { pixelRatio: 1.0, shadow: 4096, lights: 16, gridShadow: true, msaa: 8, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 3, mirror: 0.75, aniso: 16, drops: 1 },
 };

@@ -36,6 +36,8 @@ export default {
     L.room('Kontrollpunkt Nord', 14, 10, 34, 14, { ...out, floor: 'asphalt', wall: 'concrete_wall', height: 9 });
     L.door2(30, 9, { id: 'gate', kind: 'security', locked: true, lockedText: 'Tor – ohne Strom' });
     L.room('Alte Brücke', 24, 1, 14, 8, { ...out, floor: 'asphalt', wall: 'concrete', height: 12, wallH: 1.25, ambient: 0.05 });
+    // Himmel und brennende Stadt; nördlich der Brücke der Fluss
+    L.skyline({ street: -6, hole: [-14, -4, 78, 110], river: [-86, 5], fires: [[2.75, 150, 1.1], [3.9, 190, 0.9], [0.9, 130, 1]], beam: [3.4, 200] });
 
     // ================= Licht =================
     for (const [x, z, on] of [[9.4, 88, 1], [22.6, 80, 0], [9.4, 72, 1], [22.6, 64, 1], [9.4, 56, 0], [22.6, 48, 1]]) L.prop('streetlamp', x, z, { rot: x < 15 ? PI / 2 : -PI / 2, off: !on, mode: (x * z) % 3 ? 'steady' : 'flicker' });

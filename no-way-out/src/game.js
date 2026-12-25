@@ -248,12 +248,14 @@ export class Game {
   async _loadChapter(id, cp = 'start', snap = null) {
     this.mode = 'loading';
     this.menu.hideAll();
-    this.menu.loading(true);
+    this.menu.loading(true, CHAPTERS[id]);
     this.input.requestLock();
     await new Promise((r) => setTimeout(r, 30));
+    this.menu.loadStep('Oberflächen und Modelle', 0.12);
     // Foto-Oberflächen abwarten; dauert es zu lange, geht es mit den gerechneten Texturen weiter
     await Promise.race([Promise.all([loadPhotos(), loadModels()]), new Promise((r) => setTimeout(r, 30000))]);
     preparePhotoScales();
+    this.menu.loadStep('Gebäude', 0.3); await new Promise((r) => setTimeout(r, 20));
     this._teardown();
     const chapter = CHAPTERS[id];
     this.chapter = chapter;
@@ -265,6 +267,7 @@ export class Game {
     const level = new Level(this, chapter, def);
     this.level = level;
     level.build(this.scene, this.renderer.quality);
+    this.menu.loadStep('Möbel und Geräte', 0.38);
     await Promise.race([modelsReady(), new Promise((r) => setTimeout(r, 20000))]);   // Bilder der benutzten Modelle
     this.automap.reset(level, snap && snap.map);
     // Welt-Zustand anwenden
@@ -321,6 +324,7 @@ export class Game {
     for (const e of level.emitters) this._startEmitter(e);
     this.audio.music && this.audio.music.setForced(null);
     this.fx.setRain(!!env.rain);
+    await this._warmUp();
     this.fx.fade = 1; this.fx.fadeTo(0, 1.5);
     this.menu.loading(false);
     this.mode = 'play';
@@ -802,7 +806,8 @@ export class Game {
     // Wucht eines Treffers: das Bild hält für einen Wimpernschlag fast an
     if (this.stopT > 0) { this.stopT -= dt; dt *= 0.08; }
     try { this.update(dt); } catch (e) { console.error(e); if (this.debug) this.hud.toast('Fehler: ' + e.message); }
-    this.render(dt);
+    // Hinter dem Ladebildschirm nicht zeichnen: Das würde halbfertige Shader sofort erzwingen und alles aufhalten
+    if (this.mode !== 'loading' || !this.menu.loadingEl.classList.contains('show')) this.render(dt);
     // nur im laufenden Spiel nachregeln (Ladepausen und Menüs verfälschen die Bildrate)
     if (this.mode === 'play' && !this.renderer.noAdapt) this.renderer.adapt();
     this.input.endFrame();
@@ -926,6 +931,23 @@ export class Game {
     this.bounce.position.copy(fl.position).addScaledVector(this.flashDir, Math.max(0.3, this.bounceT - 0.35 - this.bounceT * 0.22));
     this.bounce.intensity = fl.intensity * 0.085 / (1 + this.bounceT * 0.1);
     this.beam.update(dt, this.camera, fl, this.flashDir, p.flashlight && p.mode !== 'hidden' && !camMode, this.canvas.height);
+  }
+
+  // Alles, was beim ersten Blick stocken würde, noch im Ladebildschirm erledigen: Shader übersetzen (für Taschenlampe
+  // aus und an, denn die Lichtzahl gehört zur Shader-Variante), Texturen hochladen, ein Bild vorab zeichnen.
+  // Nur am PC; im Debug-Modus entfällt es, damit die Testläufe ohne Grafikkarte nicht minutenlang laden.
+  async _warmUp() {
+    if (IS_TOUCH || this.debug) return;
+    const R = this.renderer, fl = this.flash, on = !!this.player.flashlight, pairs = [[this.scene, this.camera], [this.hands.scene, this.hands.camera]];
+    try {
+      this.menu.loadStep('Licht und Schatten', 0.45); await new Promise((r) => setTimeout(r, 20));
+      fl.visible = on; const now = R.compile(...pairs);
+      fl.visible = !on; R.compile(...pairs); fl.visible = on;      // zweite Variante läuft im Hintergrund weiter
+      await R.compiled(now, 9000, (k) => this.menu.loadStep('Licht und Schatten', 0.45 + k * 0.35));
+      await R.upload(this.scene, 4000, (k) => this.menu.loadStep('Oberflächen', 0.8 + k * 0.14));
+      this.menu.loadStep('Fertig', 1);
+      this.player.updateCamera(0); this.render(0);
+    } catch (e) { console.warn('Vorbereitung übersprungen', e); fl.visible = on; }
   }
 
   render(dt) {

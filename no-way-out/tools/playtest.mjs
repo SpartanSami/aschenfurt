@@ -44,8 +44,8 @@ await page.evaluate(() => {
   A.path = (x, z) => {
     const G = g().level.grid; const save = G.aiWalkable;
     G.aiWalkable = (cx, cy) => A.walkable(cx, cy);
-    const save2 = G.aiStepCost;
-    G.aiStepCost = function (ax, ay, bx, by) { if (!A.walkable(bx, by)) return Infinity; const dx = bx - ax, dy = by - ay; const ha = this.edgeHeight(ax, ay, dx, dy), hb = this.edgeHeight(bx, by, -dx, -dy); if (hb - ha > 1.3) return Infinity; let c = 1; if (this.f[this.idx(bx, by)] & 256) c += 6; if (hb - ha > 0.45) c += 8; return c; };
+    const save2 = G.aiStepCost, near = A.fight ? g().zombies.filter((z) => z.alive && !z.dead).map((z) => [z.pos.x, z.pos.z, z.def.type === 'koloss' ? 2.6 : 1.5]) : null;   // Bögen um Gegner laufen
+    G.aiStepCost = function (ax, ay, bx, by) { if (!A.walkable(bx, by)) return Infinity; const dx = bx - ax, dy = by - ay; const ha = this.edgeHeight(ax, ay, dx, dy), hb = this.edgeHeight(bx, by, -dx, -dy); if (hb - ha > 1.3) return Infinity; let c = 1; if (this.f[this.idx(bx, by)] & 256) c += 6; if (hb - ha > 0.45) c += 8; if (near) for (const n of near) { const e = Math.hypot(bx + 0.5 - n[0], by + 0.5 - n[1]); if (e < n[2]) c += 14 * (1 - e / n[2]) + 3; } return c; };
     const p = G.findPath(g().player.pos.x, g().player.pos.z, x, z, 20000);
     G.aiWalkable = save; G.aiStepCost = save2;
     return p;
@@ -55,6 +55,7 @@ await page.evaluate(() => {
     const game = g(), p = game.player, G = game.level.grid;
     if (p.mode === 'dead' || game.mode === 'dead') throw new Error('TOT');
     let path = A.path(x, z);
+    if (A.fight && path && !o.sprint && !o.loot) { await A.loot(path); path = A.path(x, z); }
     if (!path) { A.log('KEIN PFAD nach', x, z, 'von', p.pos.x.toFixed(1), p.pos.z.toFixed(1)); return false; }
     let i = 1, t = 0, lastProg = 0, best = 1e9;
     const sprint = !!o.sprint;
@@ -62,7 +63,7 @@ await page.evaluate(() => {
       A.tick();
       if (gm.mode !== 'play') return;
       if (p.mode !== 'normal') { gm.keyUp('KeyW'); return; }
-      if (A.fight && A.defend(gm)) { gm.keyUp('KeyW'); lastProg = t; return; }
+      if (A.fight && A.defend(gm, sprint ? 2.2 : 9, sprint && path[Math.min(i + 2, path.length - 1)])) { gm.keyUp('KeyW'); gm.keyUp('ShiftLeft'); lastProg = t; return; }   // auf der Flucht wird gerannt, nur wer im Weg steht, wird beschossen
       t += 1 / 30;
       const wp = i < path.length ? { x: path[i].x + 0.5, z: path[i].y + 0.5 } : { x, z };
       if (i >= path.length - 1) { wp.x = x; wp.z = z; }
@@ -93,22 +94,42 @@ await page.evaluate(() => {
     if (fd > 0.8) { A.log('Ziel nicht erreicht', x, z, 'Abstand', fd.toFixed(2)); return false; }
     return true;
   };
+  // Leuchtende Fundstücke am Wegrand nimmt ein Mensch mit, solange ihn niemand bedrängt
+  A.skip = new Set();
+  A.loot = async (path) => {
+    const G = g().level.grid, near = (i) => { for (let k = 0; k < path.length; k++) { const a = path[k].x + 0.5, b = path[k].y + 0.5; if (Math.hypot(i.pos.x - a, i.pos.z - b) < 2.6 && G.los(a, b, i.pos.x, i.pos.z)) return k; } return -1; };
+    const list = g().level.items.filter((i) => i.alive && !A.skip.has(i.pid) && ['ammo', 'bandage', 'medkit', 'pills'].includes(i.type)).map((i) => [near(i), i]).filter((e) => e[0] >= 0).sort((a, b) => a[0] - b[0]);
+    for (const [, it] of list) {
+      const gm = g(), p = gm.player;
+      if (gm.mode !== 'play' || p.mode !== 'normal' || gm.zombies.some((z) => z.alive && ['chase', 'attack', 'alert', 'search'].includes(z.state) && Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z) < 12)) return;
+      if (it.pos.y < p.pos.y - 3 || it.pos.y > p.pos.y + 3) continue;
+      A.skip.add(it.pid); let best = null;   // nächste begehbare Zelle am Fundstück
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const cx = Math.floor(it.pos.x) + a, cz = Math.floor(it.pos.z) + b; if (!A.walkable(cx, cz)) continue; const q = A.path(cx + 0.5, cz + 0.5); const e = Math.hypot(cx + 0.5 - it.pos.x, cz + 0.5 - it.pos.z); if (q && (!best || e < best[3])) best = [cx + 0.5, cz + 0.5, q.length, e]; }
+      if (!best || best[2] > path.length + 8 || !(await A.goto(best[0], best[1], { loot: true, timeout: 40 }))) { A.log('Fund ausgelassen', it.id, best ? 'Weg ' + best[2] + ' von ' + path.length : 'kein Weg'); continue; }
+      if (!it.alive) { A.looted = (A.looted || 0) + 1; continue; }   // beim Darüberlaufen eingesteckt
+      A.aim(it.pos); const t = p._findTarget(); if (t && t.kind === 'item') { p._doInteract(t); A.looted = (A.looted || 0) + 1; } else A.log('Fund nicht erreichbar', it.id, 'im Blick', t ? t.id || t.kind : 'nichts');
+      await gm.simulateAsync(0.3, 1 / 30, () => A.tick());
+    }
+  };
   A.tick = () => { const gm = g(); if (gm.phone.incoming && Math.random() < 0.3) gm.tap('KeyE'); if (gm.docs.isOpen()) gm.docs.close(); if (gm.qte && Math.random() < 0.5) gm.tap(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); if (gm.camView) gm.tap('KeyE'); if (gm.modal === 'choice' && gm.hud.choiceState) { const st = gm.hud.choiceState; gm.hud.choiceState = null; st.done(A.choicePick ? A.choicePick(st.options) : st.options[0].id); } };
   // Verteidigung wie ein geübter Mensch: Verfolger auf kurze Distanz anvisieren (mit Reaktionszeit und Zielfehler), schießen, sich verbinden
   A.shots = 0; A.minHp = 100;
-  A.defend = (gm) => {
+  A.glass = (ax, az, bx, bz) => { const G = g().level.grid, n = Math.ceil(Math.hypot(bx - ax, bz - az) * 4); for (let i = 1; i < n; i++) if (G.has(Math.floor(ax + (bx - ax) * i / n), Math.floor(az + (bz - az) * i / n), 32)) return true; return false; };   // Panzerglas dazwischen: nicht schießen
+  A.defend = (gm, range = 9, next = null) => {
     const p = gm.player, w = gm.weapon; A.minHp = Math.min(A.minHp, p.hp);
-    let best = null, bd = 9;
-    for (const z of gm.zombies) { if (!z.alive || z.dead || z.def.protect || z.def.type === 'koloss' || !['chase', 'attack', 'alert', 'search'].includes(z.state)) continue; const d = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z); if (d < bd && gm.level.grid.los(p.pos.x, p.pos.z, z.pos.x, z.pos.z)) { bd = d; best = z; } }
+    let best = null, bd = range;
+    for (const z of gm.zombies) { if (!z.alive || z.dead || z.def.protect || z.def.type === 'koloss' || !['chase', 'attack', 'alert', 'search'].includes(z.state)) continue; const d = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z); let rg = range; if (next) { const a = Math.atan2(z.pos.x - p.pos.x, z.pos.z - p.pos.z) - Math.atan2(next.x + 0.5 - p.pos.x, next.y + 0.5 - p.pos.z); if (Math.cos(a) > 0.8) rg = 7; } if (d < rg && (!best || d < bd) && gm.level.grid.los(p.pos.x, p.pos.z, z.pos.x, z.pos.z) && !A.glass(p.pos.x, p.pos.z, z.pos.x, z.pos.z)) { bd = d; best = z; } }
+    if (best && bd > 4.5 && p.hp < 45 && !p.heal && ['medkit', 'bandage'].some((k) => gm.inventory.count(k) > 0)) { gm.input.keys.delete('KeyS'); gm.tap('KeyH'); return true; }
     if (best && w.has && (w.mag > 0 || w.reserve > 0) && !p.heal) {
       A._react = (A._react || 0) + 1 / 30;
-      const tx = best.pos.x, ty = best.pos.y + 1.25, tz = best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);
+      if (bd < 3.2 || (w.reloadT > 0 && bd < 5)) gm.input.keys.add('KeyS'); else gm.input.keys.delete('KeyS');   // rückwärts Abstand halten, vor allem beim Nachladen
+      const tx = best.pos.x, ty = best.pos.y + (best.type.crawl ? 0.3 : bd < 5.5 ? 1.58 : 1.25), tz = best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);
       p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + e; p.pitch = Math.atan2(ty - (p.pos.y + p.eyeHeight), bd) + e * 0.6;
       gm.input.keys.add('AimHold'); w.aimT = Math.min(1, A._react * 3);
       if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true); w.fire(gm.input); if (w.mag < m) A.shots++; A._gap = 0; }
       return true;
     }
-    A._react = 0;
+    A._react = 0; gm.input.keys.delete('KeyS');
     if (!best && p.hp < 55 && !p.heal && gm.inventory && ['medkit', 'bandage'].some((k) => gm.inventory.count(k) > 0)) { gm.tap('KeyH'); return true; }
     return !!p.heal;
   };
@@ -176,7 +197,7 @@ async function runChapter(ch, first = true) {
   }
   const t1 = await page.evaluate(() => window.NWO.time || 0);
   console.log(`Spielzeit Autopilot ${ch}: ${((t1 - t0) / 60).toFixed(1)} min`);
-  if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
+  if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse, ${AUTO.looted || 0} Fundstücke, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
   TIMES.push([ch, (t1 - t0) / 60]);
   return ok;
 }

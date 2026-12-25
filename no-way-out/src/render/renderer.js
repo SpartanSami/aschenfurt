@@ -67,10 +67,11 @@ const FinalShader = {
     uGrade: { value: 1 },
     uSharp: { value: 0.35 },
     uFxaa: { value: 1 },
+    uDrops: { value: 0 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uInjury, uDamage, uFade, uBright, uPulse, uBlur, uCam, uGrade, uSharp, uFxaa;
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uInjury, uDamage, uFade, uBright, uPulse, uBlur, uCam, uGrade, uSharp, uFxaa, uDrops;
     uniform vec3 uFadeColor, uTint; uniform vec2 uRes; varying vec2 vUv;
     float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
     // Kantenglättung (ohne MSAA) und leichtes Nachschärfen in einem Schritt
@@ -92,15 +93,36 @@ const FinalShader = {
       return o;
     }
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    // Regen auf der Linse: Tropfen erscheinen, brechen das Bild und verdunsten; einzelne laufen langsam herunter.
+    // xy = Versatz des Bildes, z = Glanz am Rand. Die Bildmitte bleibt frei.
+    vec3 drops(vec2 uv, float r){
+      vec3 o = vec3(0.0); vec2 q = uv * vec2(uRes.x / uRes.y, 1.0);
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k), s = k == 0 ? 6.0 : k == 1 ? 11.0 : 19.0; vec2 g = q * s;
+        if (k == 0) g.y += uTime * 0.05;
+        vec2 id = floor(g) + fk * 31.0; float h = hash(id), h2 = hash(id + 7.7), t = uTime * (0.05 + 0.05 * h2) + h * 9.0, life = fract(t);
+        if (hash(id + floor(t) * 3.1) < (k == 0 ? 0.66 : 0.5)) continue;
+        vec2 d = fract(g) - vec2(0.5 + (h - 0.5) * 0.44, 0.5 + (h2 - 0.5) * 0.44);
+        d.y *= d.y > 0.0 ? 0.72 : 1.1; d.x *= 1.0 + 0.25 * sin(d.y * 9.0 + h * 20.0);
+        float rad = (0.13 + 0.12 * h2) * smoothstep(0.0, 0.04, life) * (1.0 - smoothstep(0.55, 1.0, life)), e = length(d) / max(rad, 0.001);
+        if (e >= 1.0) continue;
+        float m = 1.0 - smoothstep(0.72, 1.0, e);
+        o.xy -= d * m * (0.9 / s) * (0.6 + e * 1.4); o.z += m * (smoothstep(0.35, 0.95, e) * (d.y > 0.0 ? 0.1 : -0.12) / max(e, 0.4));
+      }
+      return o * uDrops * smoothstep(0.1, 0.34, r);
+    }
     void main(){
       vec2 uv = vUv;
       vec2 c = uv - 0.5;
       float r = length(c);
+      vec3 dr = vec3(0.0);
+      if (uDrops > 0.01) { dr = drops(uv, r); uv += dr.xy; }
       // Überwachungskamera: Linsenverzerrung
       if (uCam > 0.5) { uv = 0.5 + c * (1.0 + 0.12 * r * r); }
       // leichte Farbsäume zum Bildrand hin (Objektiv), stärker bei Verletzung und Treffern
       float ca = (0.0022 + uInjury * 0.004 + uDamage * 0.012) * r;
       vec3 col = scene(uv);
+      col = max(col * (1.0 + dr.z * 2.2) + dr.z * 0.05, 0.0);
       if (ca > 0.0009) { col.r += texture2D(tDiffuse, uv + c * ca).r - texture2D(tDiffuse, uv).r; col.b += texture2D(tDiffuse, uv - c * ca).b - texture2D(tDiffuse, uv).b; }
       // Unschärfe bei schwerer Verletzung (zu den Rändern hin)
       float bl = uBlur * smoothstep(0.15, 0.6, r);
@@ -205,6 +227,39 @@ export class Renderer {
     this.final.uniforms.uRes.value.set(w * pr, h * pr);
     if (this.mirror) this.mirror.setSize(w * pr, h * pr);
     if (this.onResize) this.onResize(w, h);
+  }
+
+  // Shader schon im Ladebildschirm übersetzen. Sonst stockt das Spiel jedes Mal, wenn ein Material zum ersten Mal
+  // ins Bild kommt. Die Ausgabe muss dieselbe sein wie im Spiel, sonst entstehen andere Varianten.
+  compile(...pairs) {
+    const r = this.r, old = r.getRenderTarget(), list = r.info.programs, n = list.length;
+    r.setRenderTarget(this.composer.renderTarget1);
+    try { for (const [scene, camera] of pairs) r.compile(scene, camera); } finally { r.setRenderTarget(old); }
+    return list.slice(n);
+  }
+  // Wartet, bis die Grafikkarte mit den übergebenen Programmen fertig ist (höchstens maxMs)
+  async compiled(programs, maxMs, onStep) {
+    const gl = this.r.getContext(), par = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(), n = programs.length || 1;
+    let todo = programs;
+    while (todo.length && performance.now() - t0 < maxMs) {
+      if (par) todo = todo.filter((p) => !p.isReady());
+      else { const t1 = performance.now(); while (todo.length && performance.now() - t1 < 30) { gl.getProgramParameter(todo[0].program, gl.LINK_STATUS); todo = todo.slice(1); } }
+      onStep && onStep(1 - todo.length / n);
+      if (todo.length) await new Promise((ok) => setTimeout(ok, 16));
+    }
+    return todo.length;
+  }
+  // Texturen vorab auf die Grafikkarte laden (in kleinen Häppchen, damit der Ladebildschirm weiterläuft)
+  async upload(scene, maxMs, onStep) {
+    const set = new Set(), t0 = performance.now();
+    scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k] && m[k].image) set.add(m[k]); });
+    let i = 0, t1 = performance.now();
+    for (const t of set) {
+      if (performance.now() - t0 > maxMs) break;
+      try { this.r.initTexture(t); } catch (e) { /* dann eben beim ersten Gebrauch */ }
+      i++; if (performance.now() - t1 > 25) { onStep && onStep(i / set.size); await new Promise((ok) => setTimeout(ok, 0)); t1 = performance.now(); }
+    }
+    return set.size;
   }
 
   render(scene, camera, vmScene, vmCamera, dt) {

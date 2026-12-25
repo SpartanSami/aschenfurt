@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const FRAG = /* glsl */`
-uniform float uTime, uStreet, uFlash, uPix, uDim; uniform vec4 uHole; uniform vec4 uFire[3]; uniform vec3 uBeam;
+uniform float uTime, uStreet, uFlash, uPix, uDim; uniform vec2 uRiver; uniform vec4 uHole; uniform vec4 uFire[3]; uniform vec3 uBeam;
 varying vec3 vDir; varying float vStart; varying vec2 vUv2;
 float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -47,11 +47,20 @@ vec3 ground(vec3 p, float t){
   vec2 bi = floor(p.xz / BLOCK + 0.5), bf = (fract(p.xz / BLOCK + 0.5) - 0.5) * BLOCK; if (h2(bi + 9.0) < 0.16) col += vec3(1.3, 0.42, 0.09) * exp(-dot(bf, bf) / 9.0) * flick(h2(bi) * 9.0) + vec3(0.20, 0.07, 0.02) * exp(-dot(bf, bf) / 90.0);
   return col;
 }
+// Fluss (uRiver: Bereich in z): spiegelt Himmel, Brände und die Häuser am anderen Ufer, von Wellen verzogen
+vec3 water(vec3 p, vec3 rd, float t){
+  float k = 0.16 / (1.0 + t * 0.03) + 0.035; vec2 w = vec2(n2(p.xz * vec2(0.8, 2.0) + uTime * vec2(0.25, 0.6)), n2(p.xz * vec2(1.9, 4.6) - uTime * vec2(0.35, 0.9))) - 0.5;
+  vec3 r = normalize(vec3(rd.x + w.x * k, max(-rd.y, 0.01) + abs(w.y) * k, rd.z + w.y * k)); vec3 c = sky(r) * 0.62;
+  if (r.z < -0.02) { float d = (uRiver.x - p.z) / r.z, x = p.x + r.x * d, y = r.y * d, s = floor(x / 17.0), H = 9.0 + 24.0 * h2(vec2(s, 5.0));
+    if (y < H) c = vec3(0.016, 0.016, 0.019) + vec3(0.62, 0.36, 0.14) * step(0.9, h2(vec2(floor(x / 2.7), floor(y / 3.0) + s))) + horizon(r) * 0.12; }
+  float fr = 0.25 + 0.75 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 3.0);
+  return c * fr + vec3(0.004, 0.006, 0.009);
+}
 vec3 city(vec3 ro, vec3 rd, float t0){
   float tHit = 1e5; vec3 col = sky(rd), hit = vec3(0.0), lights = vec3(0.0); float tg = rd.y < -0.002 ? (uStreet - ro.y) / rd.y : 1e6;
   vec2 r2 = rd.xz + step(abs(rd.xz), vec2(1e-5)) * 2e-5, s = sign(r2), inv = 1.0 / abs(r2), cell = floor(ro.xz / BLOCK); vec2 tm = ((cell + max(s, 0.0)) * BLOCK - ro.xz) / r2, td = BLOCK * inv; float t = 0.0;
   for (int i = 0; i < STEPS; i++) {
-    vec2 a = cell * BLOCK, b = a + BLOCK; bool hole = b.x > uHole.x && a.x < uHole.z && b.y > uHole.y && a.y < uHole.w;
+    vec2 a = cell * BLOCK, b = a + BLOCK; bool hole = (b.x > uHole.x && a.x < uHole.z && b.y > uHole.y && a.y < uHole.w) || (b.y > uRiver.x && a.y < uRiver.y);
     if (!hole) {
       float s1 = h2(cell), s2 = h2(cell + 41.0), s3 = h2(cell + 77.0); vec2 hw = vec2(8.0 + s1 * 5.0, 8.0 + s2 * 5.0); float H = 9.0 + floor(s3 * s3 * 13.0) * 3.0 + (s1 > 0.93 ? 27.0 : 0.0);
       vec3 c = vec3(a.x + BLOCK * 0.5, uStreet + H * 0.5, a.y + BLOCK * 0.5), hh = vec3(hw.x, H * 0.5, hw.y), rr = vec3(r2.x, abs(rd.y) < 1e-5 ? 1e-5 : rd.y, r2.y), o = ro - c, iv = 1.0 / rr;
@@ -66,7 +75,7 @@ vec3 city(vec3 ro, vec3 rd, float t0){
     if (tm.x < tm.y) { t = tm.x; tm.x += td.x; cell.x += s.x; } else { t = tm.y; tm.y += td.y; cell.y += s.y; }
     if (t > tg) break;
   }
-  if (tg < tHit && tg > t0 && tg < 1e5) { tHit = tg; hit = ground(ro + rd * tg, tg); }
+  if (tg < tHit && tg > t0 && tg < 1e5) { tHit = tg; vec3 gp = ro + rd * tg; hit = gp.z > uRiver.x && gp.z < uRiver.y ? water(gp, rd, tg) : ground(gp, tg); }
   if (tHit < 1e5) { float f = 1.0 - exp(-tHit * 0.0052); vec3 hz = sky(normalize(vec3(rd.x, 0.02, rd.z))) * 0.9; col = mix(hit, hz, f); }
   col += lights * step(tHit, 1e6) * 0.9;
   // Rauchsäulen über den großen Bränden
@@ -94,7 +103,7 @@ void main(){
 const VERT_DOME = /* glsl */`varying vec3 vDir; varying float vStart; varying vec2 vUv2; void main(){ vDir = position; vStart = 0.0; vUv2 = vec2(0.0); vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww * vec4(1.0, 1.0, 0.999995, 1.0); }`;
 const VERT_PANE = /* glsl */`varying vec3 vDir; varying float vStart; varying vec2 vUv2; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; vStart = length(vDir) + 6.0; vUv2 = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
-const U = { uTime: { value: 0 }, uStreet: { value: 0 }, uFlash: { value: 0 }, uPix: { value: 0.0016 }, uDim: { value: 1 }, uHole: { value: new THREE.Vector4() }, uFire: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uBeam: { value: new THREE.Vector3() } };
+const U = { uTime: { value: 0 }, uStreet: { value: 0 }, uFlash: { value: 0 }, uPix: { value: 0.0016 }, uDim: { value: 1 }, uRiver: { value: new THREE.Vector2(1e6, 1e6) }, uHole: { value: new THREE.Vector4() }, uFire: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uBeam: { value: new THREE.Vector3() } };
 const DEF = { STEPS: 13, OCT: 4, BLOCK: '34.0' };
 let paneMat = null;
 // Glasscheibe mit Blick auf die Stadt (Wohnungsfenster)
@@ -104,7 +113,7 @@ export class Skyline {
   constructor(level, o = {}) {
     this.level = level; this.o = o; const g = level.grid; this.game = level.game;
     const q = { low: [8, 2], medium: [11, 3], high: [16, 4], ultra: [20, 4] }[this.game.settings.quality] || [11, 3];
-    U.uStreet.value = o.street ?? 0; U.uDim.value = o.dim ?? 1; const m = o.margin ?? 4; U.uHole.value.set(...(o.hole || [-m, -m, g.w + m, g.h + m]));
+    U.uStreet.value = o.street ?? 0; U.uDim.value = o.dim ?? 1; U.uRiver.value.set(...(o.river || [1e6, 1e6])); const m = o.margin ?? 4; U.uHole.value.set(...(o.hole || [-m, -m, g.w + m, g.h + m]));
     const cx = g.w / 2, cz = g.h / 2; (o.fires || [[0.5, 150, 1], [2.6, 210, 0.9], [4.4, 120, 0.8]]).forEach(([az, r, w], i) => U.uFire.value[i].set(cx + Math.sin(az) * r, (o.street ?? 0) + 6, cz + Math.cos(az) * r, w));
     const b = o.beam || [3.0, 260]; U.uBeam.value.set(cx + Math.sin(b[0]) * b[1], o.street ?? 0, cz + Math.cos(b[0]) * b[1]);
     const mat = this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT_DOME, fragmentShader: FRAG, defines: { ...DEF, STEPS: q[0], OCT: q[1] }, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });

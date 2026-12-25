@@ -431,7 +431,7 @@ export default {
         const g = c.g;
         c.flag('schluessel'); c.sound('knock', [14.1, 37.2, 13.5], { vol: 0.9 });
         await c.wait(1.3);
-        const k = (t, v) => ({ s: 'kowalski', t, v });
+        const k = (t, v) => ({ s: 'kowalski', t, v, pos: [13.4, 37.4, 13.5] });   // er spricht durch die geschlossene Wohnungstür
         await c.lines([
           k('Weg von der Tür! Ich hab ein Gewehr!', 'k3b_a'),
           { s: 'sami', t: 'Wir sind keine von denen. Wir brauchen den Schlüssel für das Tor zur U3.', d: 3 },

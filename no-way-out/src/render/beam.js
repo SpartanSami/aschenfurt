@@ -73,19 +73,22 @@ export class FlashBeam {
       uniforms: this.shaftU,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
-        varying float vAx; varying vec3 vN; varying vec3 vV;
+        varying float vAx; varying vec3 vN; varying vec3 vV; varying vec3 vD;
         void main(){
-          vAx = position.z;
+          vAx = position.z; vD = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */`
-        uniform float uOn; uniform vec3 uColor; varying float vAx; varying vec3 vN; varying vec3 vV;
+        uniform float uOn; uniform vec3 uColor; varying float vAx; varying vec3 vN; varying vec3 vV; varying vec3 vD;
         void main(){
           // Ränder (streifender Blick) weich ausblenden, zur Spitze und zum Ende hin ausblenden
           float face = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-          float a = uOn * face * pow(1.0 - vAx, 2.2) * smoothstep(0.0, 0.12, vAx);
+          float a = uOn * face * pow(1.0 - vAx, 2.2) * smoothstep(0.0, 0.12, vAx) * smoothstep(1.0, 0.7, vAx);
+          // Wer die Lampe selbst hält, blickt fast entlang der Achse: Schein zur Kegelkante weich auslaufen lassen,
+          // sonst steht vor dunklem Himmel eine helle Scheibe
+          a *= smoothstep(0.935, 0.997, dot(-normalize(vV), normalize(vD)));
           gl_FragColor = vec4(uColor * a * 0.26, 1.0);
         }`,
     }));

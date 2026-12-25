@@ -72,7 +72,7 @@ Per USB-Kabel oder Bluetooth verbinden und **einmal eine beliebige Taste drücke
 | **L-Stick drücken** · **R-Stick drücken** | Rennen an/aus · schnelle Wende |
 | **Ansicht** · **Menü** | Karte · Pause |
 
-Menüs, Smartphone, Codeschlösser und Dialoge lassen sich vollständig mit dem Controller bedienen: Steuerkreuz oder Stick wählt, A bestätigt, B geht zurück, LB/RB wechseln die Reiter. Der Controller vibriert bei Schüssen, Treffern und Herzschlag (abschaltbar). Eine leichte Zielhilfe bremst den Stick kurz vor einem Gegner (abschaltbar).
+Menüs, Smartphone, Codeschlösser und Dialoge lassen sich vollständig mit dem Controller bedienen: Steuerkreuz oder Stick wählt, A bestätigt, B geht zurück, LB/RB wechseln die Reiter. Der Controller vibriert bei Schüssen, Treffern und Herzschlag (abschaltbar). Eine leichte Zielhilfe dreht den Blick beim Anlegen weich zum nächsten Zombie in Blickrichtung und bremst den Stick über dem Ziel (abschaltbar, wirkt nie mit der Maus).
 
 Läuft das Spiel in einem eingebetteten Fenster, kann der Browser Controller sperren. Unter Einstellungen → Controller steht dann „Gesperrt“. In diesem Fall `NoWayOut.html` direkt in Chrome oder Edge öffnen.
 

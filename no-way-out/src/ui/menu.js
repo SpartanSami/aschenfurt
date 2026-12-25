@@ -6,6 +6,7 @@ import { CHAPTERS, CHAPTER_ORDER, CHAPTER_SEQ } from '../data/chapters/index.js'
 import { ENDINGS } from '../data/story/endings.js';
 import { rankOf, fmtTime } from '../systems/stats.js';
 import { ACHIEVEMENTS } from '../systems/achievements.js';
+import { LOAD_TIPS } from './tips.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
@@ -23,14 +24,25 @@ export class Menu {
     this.game = game;
     this.root = h('<div class="menu"></div>');
     root.appendChild(this.root);
-    this.loadingEl = h('<div class="loading"><div class="spin"></div><span>Lädt …</span></div>');
+    this.loadingEl = h('<div class="loading"><div class="ld"><div class="ld-ch"></div><div class="ld-name"></div><div class="ld-tag"></div><div class="ld-bar"><i></i></div><div class="ld-step">Lädt …</div><div class="ld-tip"></div></div></div>');
     root.appendChild(this.loadingEl);
     this.screen = null;
     window.addEventListener('keydown', (e) => this._keyMenu(e));
     // Mit der Maus: Tastatur-Auswahl ausblenden
     this.root.addEventListener('mousemove', () => { if (this._keyNav) { this._keyNav = false; this._padFocus?.classList.remove('padsel'); this._padFocus = null; } });
   }
-  loading(b) { this.loadingEl.classList.toggle('show', b); }
+  // Ladebildschirm: Kapitel, Fortschritt und ein Hinweis zum Überleben
+  loading(b, ch = null) {
+    const el = this.loadingEl, q = (c) => el.querySelector('.' + c);
+    if (b) {
+      const i = ch ? CHAPTER_ORDER.indexOf(ch.id.slice(0, 3)) : -1;
+      q('ld-ch').textContent = i >= 0 ? `KAPITEL ${i + 1}` : ''; q('ld-name').textContent = ch ? ch.partName || ch.name : ''; q('ld-tag').textContent = ch ? ch.tagline || '' : '';
+      const tips = LOAD_TIPS(this.game), n = this._tip = ((this._tip ?? Math.floor(Math.random() * tips.length)) + 1) % tips.length;
+      q('ld-tip').innerHTML = tips[n]; this.loadStep('Lädt …', 0.04);
+    }
+    el.classList.toggle('show', b);
+  }
+  loadStep(text, k) { this.loadingEl.querySelector('.ld-step').textContent = text; this.loadingEl.querySelector('.ld-bar i').style.width = Math.round(k * 100) + '%'; }
 
   // ---------- Bedienung ohne Maus (Controller, Pfeiltasten) ----------
   // Steuerkreuz/Stick/Pfeile wandern zum nächstgelegenen Feld, ◀ ▶ verstellen Regler, A/Enter bestätigt,
