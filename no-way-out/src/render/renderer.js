@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { QUALITY, IS_TOUCH } from '../core/config.js';
 import { GRID_UNIFORMS } from './materials.js';
+import { FloorMirror } from './mirror.js';
 
 class DualRenderPass extends Pass {
   constructor() { super(); this.needsSwap = false; this.clear = true; this.scene = null; this.camera = null; this.vmScene = null; this.vmCamera = null; this.extra = null; }
@@ -112,6 +113,8 @@ const FinalShader = {
       col *= uTint;
       // Farbgebung: kühle, grünstichige Schatten, warme Lichter, sanfte S-Kurve
       float lum0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      // Schatten sanft aufhellen: Dunkles bleibt lesbar, tiefes Schwarz und Lichter bleiben unverändert
+      col *= 1.0 + uGrade * 0.95 * exp(-lum0 * 5.5) * smoothstep(0.0, 0.03, lum0);
       vec3 tone = mix(vec3(0.93, 1.0, 1.07), vec3(1.05, 1.0, 0.92), smoothstep(0.03, 0.45, lum0));
       col *= mix(vec3(1.0), tone, uGrade);
       vec3 sc = clamp(col, 0.0, 1.0);
@@ -128,7 +131,7 @@ const FinalShader = {
       col = mix(col, vec3(0.35, 0.0, 0.0), edge * (uDamage * 0.75 + uInjury * 0.22 * (0.6 + 0.4 * uPulse)));
       // Filmkörnung
       float n = hash(uv * uRes + fract(uTime * 7.13) * 100.0) - 0.5;
-      col += n * uGrain * (0.35 + 0.65 * smoothstep(0.0, 0.25, l));
+      col += n * uGrain * (0.22 + 0.78 * smoothstep(0.0, 0.25, l));
       if (uCam > 0.5) {
         col = vec3(dot(col, vec3(0.3, 0.6, 0.1))) * vec3(0.75, 1.0, 0.8);
         col *= 0.85 + 0.15 * sin(uv.y * uRes.y * 1.2 + uTime * 20.0);
@@ -164,6 +167,7 @@ export class Renderer {
     this.scenePass = new DualRenderPass();
     this.composer.addPass(this.scenePass);
     this.ao = null; this.vmPass = null;
+    if (this.mirror) this.mirror.dispose(); this.mirror = q.mirror && this.settings.mirror !== false ? new FloorMirror(this.r, q.mirror) : null; this.mirrorHide = [];
     if (q.ao && this.settings.ao !== false) {
       this.ao = new AOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), 4, 4);
       this.ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.6, thickness: 1.2, scale: 1.15, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
@@ -173,6 +177,8 @@ export class Renderer {
       this.vmPass = new ViewmodelPass(); this.composer.addPass(this.vmPass);
     }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.35, 1.15);
+    // Ein einziger ungültiger Bildpunkt (NaN/unendlich) würde sonst beim Weichzeichnen das ganze Bild schwarz färben
+    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); float nv = texel.r + texel.g + texel.b; if ( isnan( nv ) || isinf( nv ) || ! ( nv < 1.0e5 ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 60.0 ) );'); hp.needsUpdate = true;
     this.bloom.enabled = q.bloom && this.settings.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -197,6 +203,7 @@ export class Renderer {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
     this.final.uniforms.uRes.value.set(w * pr, h * pr);
+    if (this.mirror) this.mirror.setSize(w * pr, h * pr);
     if (this.onResize) this.onResize(w, h);
   }
 
@@ -207,7 +214,8 @@ export class Renderer {
     else { s.vmScene = vmScene; s.vmCamera = vmCamera; }
     GRID_UNIFORMS.uCamWorld.value.copy(camera.matrixWorld);
     const u = this.final.uniforms;
-    u.uTime.value += dt;
+    u.uTime.value += dt; GRID_UNIFORMS.uTime.value += dt;
+    if (this.mirror) { camera.updateMatrixWorld(); this.mirror.render(scene, camera, this.level, dt, this.mirrorHide); }
     u.uGrain.value = this.settings.grain ? 0.032 : 0.0;
     u.uBright.value = this.settings.brightness || 1;
     u.uFxaa.value = this.quality.msaa ? 0 : 1; u.uSharp.value = 0.3 + (1 - Math.min(1, this.dyn)) * 0.6;

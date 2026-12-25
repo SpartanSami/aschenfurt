@@ -82,7 +82,7 @@ export const DEFAULT_SETTINGS = {
   musicVol: 0.7,
   sfxVol: 0.9,
   voiceVol: 1.0,
-  quality: 'medium',      // low | medium | high
+  quality: IS_TOUCH ? 'medium' : 'high',      // low | medium | high | ultra
   renderScale: 1.0,       // interne Auflösung
   autoRes: true,          // Auflösung bei niedriger Bildrate automatisch senken
   bloom: true,
@@ -143,7 +143,9 @@ const SKEY = 'nwo.settings.v1';
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { s = {}; }
-  const out = { ...DEFAULT_SETTINGS, ...s };
+  // Am PC ist „Hoch“ der neue Standard; ein früher automatisch gespeichertes „Mittel“ wird einmal angehoben
+  if (!IS_TOUCH && s.quality === 'medium' && !s.v2) s.quality = 'high';
+  const out = { ...DEFAULT_SETTINGS, ...s, v2: true };
   out.bindings = { ...JSON.parse(JSON.stringify(DEFAULT_BINDINGS)), ...(s.bindings || {}) };
   out.pad = { ...DEFAULT_PAD, ...(s.pad || {}) };
   // Ältere Spielstände: Linksklick war Werfen, jetzt Schießen
@@ -158,5 +160,7 @@ export function saveSettings(s) {
 export const QUALITY = {
   low: { pixelRatio: 0.75, shadow: 512, lights: 6, gridShadow: false, msaa: 0, bloom: false, texSize: 256, clutter: 0.6, surf: 0, photo: 512 },
   medium: { pixelRatio: 1.0, shadow: 1024, lights: 8, gridShadow: true, msaa: 0, bloom: true, texSize: 512, surf: 1, photo: 1024, key: 1 },
-  high: { pixelRatio: 1.0, shadow: 2048, lights: 12, gridShadow: true, msaa: 4, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 2 },
+  high: { pixelRatio: 1.0, shadow: 2048, lights: 12, gridShadow: true, msaa: 4, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 2, mirror: 0.4, aniso: 8 },
+  // für schnelle Grafikkarten
+  ultra: { pixelRatio: 1.0, shadow: 4096, lights: 16, gridShadow: true, msaa: 8, bloom: true, texSize: 1024, ao: true, surf: 1, photo: 1024, key: 3, mirror: 0.75, aniso: 16 },
 };

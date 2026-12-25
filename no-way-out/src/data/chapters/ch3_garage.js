@@ -324,8 +324,8 @@ export default {
     {
       id: 'c3_exit', when: 'enter:exit', do: async (c) => {
         await c.lines([{ s: 'mine', t: 'Sie hören nicht auf …', v: 'm3_f' }, { s: 'ilyas', t: 'Das Tor hält. Eine Weile.', v: 'i3_l' }]);
-        c.setClock('05:21');
-        await c.endChapter('ch4');
+        c.setClock('05:17');
+        await c.endChapter('ch3b');
       },
     },
   ],

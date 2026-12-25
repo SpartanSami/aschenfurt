@@ -109,6 +109,7 @@ const LIB = {
   bang_distant: (ctx) => buf(ctx, 1.8, (d) => { const lp = new OnePole(250); for (let i = 0; i < d.length; i++) { const t = i / SR; d[i] = lp.lp(rnd()) * 4 * env(t, 0.005, 0.3); } normalize(d, 0.8); }),
   scream_distant: (ctx) => buf(ctx, 2.2, (d) => { const bp = new Biquad('bp', 1100, 4), bp2 = new Biquad('bp', 2600, 5); let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / SR; const f = 520 + 120 * Math.sin(t * 6) + 80 * t; ph += f / SR; const saw = ((ph % 1) * 2 - 1); d[i] = (bp.p(saw) + bp2.p(saw) * 0.6 + rnd() * 0.05) * env(t, 0.15, 0.6); } normalize(d, 0.6); }),
   thunder: (ctx) => buf(ctx, 4, (d) => { const lp = new OnePole(120); for (let i = 0; i < d.length; i++) { const t = i / SR; d[i] = lp.lp(rnd()) * 6 * (env(t, 0.05, 1.2) + 0.4 * env(Math.max(0, t - 0.8), 0.1, 1.5)); } normalize(d, 0.9); }),
+  rat: (ctx) => buf(ctx, 0.5, (d) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / SR, k = Math.floor(t / 0.11), u = (t - k * 0.11) / 0.07; if (k > 3 || u > 1) continue; ph += 2 * Math.PI * (2900 + k * 260 + Math.sin(u * Math.PI) * 1500) / SR; d[i] = (Math.sin(ph) * 0.7 + Math.sin(ph * 2) * 0.2) * Math.sin(Math.min(1, u) * Math.PI) * 0.35; } }),
   beep: (ctx) => buf(ctx, 1.0, (d) => { for (let i = 0; i < d.length; i++) { const t = i / SR; d[i] = t < 0.09 ? Math.sin(t * 2 * Math.PI * 1000) * 0.3 : 0; } }),
   flatline: (ctx) => buf(ctx, 2.0, (d) => { for (let i = 0; i < d.length; i++) { const t = i / SR; d[i] = Math.sin(t * 2 * Math.PI * 1000) * 0.18; } }),
   gasp: (ctx) => breath(ctx, 0.7, 1.8, 900),

@@ -17,6 +17,7 @@ const SPEAKERS = {
   arendt: { name: 'Dr. Arendt', color: '#c8b8ff' },
   military: { name: 'Lautsprecher', color: '#e8d08a' },
   news: { name: 'Nachrichten', color: '#cfd8e8' },
+  kowalski: { name: 'Kowalski', color: '#e0b48a' },
 };
 
 class Cancelled extends Error {}

@@ -1,6 +1,7 @@
 // Zombie-KI: Zustandsmaschine (Ruhe, Patrouille, Untersuchen, Alarm, Verfolgung, Suche, Rückkehr,
 // Angriff, Packen, Taumeln, Tür einschlagen, Versteck prüfen, schlafend/liegend, Aufstehen).
 // Wahrnehmung über Sichtfeld, Entfernung, Licht, Bewegung, Taschenlampe und Geräusche.
+import { ripple } from '../render/materials.js';
 import * as THREE from 'three';
 import { Humanoid } from './humanoid.js';
 import { moveAgent } from '../world/physics.js';
@@ -349,7 +350,7 @@ export class Zombie {
     // Schlurfgeräusche
     if (this.speed > 0.2) {
       this.footT -= dt * this.speed;
-      if (this.footT <= 0) { this.footT = this.state === ZS.CHASE ? 0.75 : 0.62; game.audio.play('step_concrete', { variant: this.rng.int(0, 3), pos: tmpV.set(this.pos.x, this.pos.y + 0.1, this.pos.z), vol: this.state === ZS.CHASE ? 0.55 : 0.28, rate: 0.7, jitter: 0.2, ref: 1, rolloff: 1.6 }); }
+      if (this.footT <= 0) { this.footT = this.state === ZS.CHASE ? 0.75 : 0.62; const nass = game.level.waterDepth(this.pos.x, this.pos.z, this.pos.y) > 0.03; if (nass) ripple(this.pos.x, this.pos.z, 0.8); game.audio.play(nass ? 'step_wet' : 'step_concrete', { variant: this.rng.int(0, 3), pos: tmpV.set(this.pos.x, this.pos.y + 0.1, this.pos.z), vol: this.state === ZS.CHASE ? 0.55 : 0.28, rate: 0.7, jitter: 0.2, ref: 1, rolloff: 1.6 }); }
     }
     // Feststecken erkennen
     if (this.speed > 0.3) {

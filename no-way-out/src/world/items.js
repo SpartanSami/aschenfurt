@@ -1,6 +1,7 @@
 // Gegenstände: Darstellung und Stammdaten (storyorientiertes Inventar ohne Slotverwaltung).
 import * as THREE from 'three';
 import { getMat, colorMat, emissiveMat } from '../render/materials.js';
+import { hasModel, modelGeo, modelMat } from '../render/models.js';
 
 export const ITEM_INFO = {
   bandage: { name: 'Verband', kind: 'heal', heal: 25, useTime: 2.2, max: 4 },
@@ -145,7 +146,8 @@ export function makeItemMesh(type) {
       add(new THREE.BoxGeometry(0.16, 0.002, 0.12), colorMat(0x5f8f84, 0.95), 0, 0.001, 0.01);
       break;
     case 'ammo':
-      // Patronenschachtel 9 × 19 mm
+      // Munitionskiste, davor die Patronenschachtel 9 × 19 mm
+      if (hasModel('ammobox')) { const m = new THREE.Mesh(modelGeo('ammobox'), modelMat('ammobox', {})); m.position.set(-0.02, 0, -0.12); m.rotation.y = 1.35; m.castShadow = true; g.add(m); }
       add(new THREE.BoxGeometry(0.12, 0.04, 0.08), colorMat(0x2a4a7a, 0.7), 0, 0.02, 0);
       add(new THREE.BoxGeometry(0.122, 0.006, 0.082), colorMat(0xd8c060, 0.6), 0, 0.03, 0);
       for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.0045, 0.0045, 0.02, 8), colorMat(0xc8a040, 0.3, 0.8), -0.03 + i * 0.03, 0.05, 0.05);

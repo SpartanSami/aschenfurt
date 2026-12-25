@@ -128,7 +128,7 @@ export class FX {
       for (let k = 0; k < a.count; k++) { a.setXYZ(k, a.getX(k) + pf.vel[k][0] * dt, Math.max(0.05, a.getY(k) + pf.vel[k][1] * dt), a.getZ(k) + pf.vel[k][2] * dt); }
       a.needsUpdate = true;
       pf.pts.material.opacity = 0.35 * Math.min(1, pf.life / pf.max * 2);
-      if (pf.life <= 0) { this.root.remove(pf.pts); pf.pts.geometry.dispose(); this.puffs.splice(i, 1); }
+      if (pf.life <= 0) { this.root.remove(pf.pts); pf.pts.geometry.dispose(); pf.pts.material.dispose(); this.puffs.splice(i, 1); }
     }
     if (this.rain) {
       const cam = game.camera;

@@ -7,7 +7,7 @@ export class Lift {
     this.level = level; this.id = d.id; this.def = d; this.y = d.y; this.v = 0; this.target = d.y; this.speed = 1.5; this.accel = 1.1;
     this.cells = []; const g = level.grid;
     for (let j = d.z; j < d.z + d.h; j++) for (let i = d.x; i < d.x + d.w; i++) this.cells.push(g.idx(i, j));
-    this.group = new THREE.Group(); this.group.position.set(d.x + d.w / 2, d.y, d.z + d.h / 2); level.root.add(this.group);
+    this.group = new THREE.Group(); this.group.position.set(d.x + d.w / 2, d.y, d.z + d.h / 2); this.group.userData.always = true; level.root.add(this.group);
     this.colliders = []; this.fixtures = []; this.interacts = [];
     this.free = false;      // freier Fall (Seil rutscht)
     this.onMove = null;

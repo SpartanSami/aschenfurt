@@ -9,8 +9,9 @@ import './props3.js';
 import './propmodels.js';
 import { Vision } from './vision.js';
 import { buildClutter } from './clutter.js';
+import { scatterProps, addRats } from './scatter.js';
 import { LightShafts } from '../render/shafts.js';
-import { getMat, colorMat, emissiveMat, decalMat, signMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
+import { getMat, colorMat, emissiveMat, decalMat, signMat, waterMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
 import { LightSystem } from '../render/lighting.js';
 import { Door } from './door.js';
 import { IS_TOUCH } from '../core/config.js';
@@ -67,7 +68,7 @@ export class Level {
 
   build(scene, quality) {
     const def = this.def, g = this.grid;
-    this.lights = new LightSystem(scene, g, quality.lights, quality.key && !(IS_TOUCH && quality.key < 2));
+    this.lights = new LightSystem(scene, g, quality.lights, IS_TOUCH && (quality.key || 0) < 2 ? 0 : quality.key || 0);
     const batch = new Batcher();
     this._buildStatic(batch);
     for (const s of def.stairs) if (s.stairs) this._buildStairs(batch, s);
@@ -77,10 +78,7 @@ export class Level {
     for (const gp of def.glassPanes) this._buildGlass(gp);
     // Wasserflächen
     for (const w of def.waters || []) {
-      const mat = colorMat(w.color, 0.14, 0.35, { transparent: true, opacity: 0.9 }).clone();
-      mat.depthWrite = false; mat.name = 'water';
-      // schwacher Eigenschimmer, damit die Oberfläche auch im Dunkeln als Wasser lesbar bleibt
-      mat.emissive = new THREE.Color(w.color); mat.emissiveIntensity = 0.45;
+      const mat = waterMat(w.color);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat);
       m.rotation.x = -Math.PI / 2; m.position.set(w.x + w.w / 2, w.level, w.y + w.h / 2); m.renderOrder = 2;
       this.root.add(m);
@@ -91,6 +89,7 @@ export class Level {
     // Raumdetails (Schmutz, Papier, Schutt, Pfützen, Wasserflecken, Deckenplatten)
     try { this.clutterCount = buildClutter(this, this.chapter.id, { density: quality.clutter ?? 1 }); } catch (e) { console.error('Raumdetails:', e); }
     for (const s of def.signs) this._addSign(batch, s);
+    try { scatterProps(this, batch, THEMES[this.chapter.id], quality.clutter ?? 1); addRats(this); } catch (e) { console.error('Kleinkram:', e); }
     for (const it of def.items) this._addItem(it);
     for (const ia of def.interacts) this._addInteract(ia);
     for (const t of def.triggers) this.triggers.push({ ...t, inside: false });
@@ -120,7 +119,7 @@ export class Level {
   // ---------------- Statische Geometrie ----------------
   _buildStatic(batch) {
     const g = this.grid, rooms = this.def.rooms;
-    const W = g.w, H = g.h, rain = !!(this.chapter.env && this.chapter.env.rain);
+    const W = g.w, H = g.h, rain = !!(this.chapter.env && (this.chapter.env.rain || this.chapter.env.wet));
     const solidAt = (x, y) => !g.inb(x, y) || (g.f[g.idx(x, y)] & F.SOLID) !== 0;
     const aoCorner = (cx, cz) => {
       let n = 0;
@@ -243,7 +242,7 @@ export class Level {
       const h = s.y0 + s.totalRise * (k + 1) / steps;
       let geo;
       const depth = (t1 - t0) * len;
-      const bottom = Math.min(s.y0, 0) - 0.05;
+      const bottom = (s.y0 > 20 ? s.y0 : Math.min(s.y0, 0)) - 0.05;   // Treppen in oberen Stockwerken enden an ihrem Boden
       if (s.dir === '+x' || s.dir === '-x') {
         geo = new THREE.BoxGeometry(depth, h - bottom, s.h);
         const xc = s.dir === '+x' ? s.x + (t0 + t1) / 2 * len : s.x + s.w - (t0 + t1) / 2 * len;
@@ -659,6 +658,7 @@ export class Level {
     for (const it of this.items) if (it.alive && it.glint) pulseGlint(it.glint, this.time);
     // dynamische Objekte (schwingende OP-Lampe etc.)
     for (const o of this.dynamic) {
+      if (o.userData.kind === 'safeDoor') { const to = this.game.state.flags['safe:' + o.userData.id] ? -1.95 : 0; if (o.userData.first === undefined) { o.userData.first = 1; o.rotation.y = to; } o.rotation.y += (to - o.rotation.y) * Math.min(1, dt * 3); }
       if (o.userData.kind === 'swing') { o.rotation.z = Math.sin(this.time * 1.3) * 0.22; o.rotation.x = Math.sin(this.time * 0.9 + 1) * 0.1; }
     }
     for (const it of this.items) if (it.alive && it.mesh) { it.mesh.rotation.y += dt * 0.0; }

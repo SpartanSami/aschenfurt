@@ -2,6 +2,7 @@
 // Zielen (rechte Maustaste / LT) macht langsam und genau, Schießen aus der Hüfte streut.
 // Treffer werden per Strahl gegen Kopf (Kugel) und Körper (Kapsel) der Zombies geprüft;
 // Wände, geschlossene Türen und Glas halten Kugeln auf. Jeder Schuss ist weithin hörbar.
+import { ripple } from '../render/materials.js';
 import * as THREE from 'three';
 import { F } from '../world/grid.js';
 
@@ -163,10 +164,13 @@ export class Weapon {
       if (bh.t < 2.6) this._mark(bh, hit.point, tmpD, 'blood_splat', 0.45 + Math.random() * 0.45);
       const killed = z.takeHit(dmg, hit.head);
       if (killed) this.stats('kills');
+      g.hitStop(killed ? 0.075 : hit.head ? 0.05 : 0.03);
+      input.rumble(killed ? 0.9 : 0.5, 0.4, killed ? 160 : 70);
       g.ach.kill({});
     } else if (wall < RANGE) {
       tmpA.copy(tmpO).addScaledVector(tmpD, wall - 0.03);
       g.fx.puff(tmpA.x, tmpA.y, tmpA.z, { n: 18, w: 0.15, d: 0.15, size: 0.08, life: 0.7, color: 0xb8b0a0 });
+      if (g.level.waterDepth(tmpA.x, tmpA.z, tmpA.y) > 0) ripple(tmpA.x, tmpA.z, 1.4);
       g.audio.play('ricochet', { pos: tmpA.clone(), vol: 0.5, jitter: 0.1 });
       this._mark(wh, tmpO, tmpD, 'hole', 0.05 + Math.random() * 0.02);
     }

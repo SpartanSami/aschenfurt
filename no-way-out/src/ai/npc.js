@@ -7,8 +7,8 @@ import { moveAgent, resolve } from '../world/physics.js';
 import { angleDiff, clamp, damp } from '../core/rng.js';
 
 export const NPC_DEFS = {
-  mine: { name: 'Mine', outfit: 'mine', skin: 'human', hair: 0x1a110c, hairStyle: 'long', scale: 0.95, color: '#e8a0c0' },
-  ilyas: { name: 'İlyas', outfit: 'ilyas', skin: 'human2', hair: 0x0e0c0a, hairStyle: 'short', scale: 1.03, color: '#9fd0a0' },
+  mine: { name: 'Mine', outfit: 'mine', skin: 'human', hair: 0x24160f, hairStyle: 'tail', seed: 2, scale: 0.95, color: '#e8a0c0' },
+  ilyas: { name: 'İlyas', outfit: 'ilyas', skin: 'human2', hair: 0x221e1b, hairStyle: 'neat', beard: true, seed: 4, scale: 1.03, color: '#9fd0a0' },
 };
 
 export class NPC {
@@ -17,7 +17,7 @@ export class NPC {
     this.id = id;
     const d = NPC_DEFS[id];
     this.name = d.name; this.color = d.color;
-    this.model = new Humanoid({ outfit: d.outfit, skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, scale: d.scale, limp: 0 });
+    this.model = new Humanoid({ outfit: d.outfit, skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, beard: d.beard, seed: d.seed, awake: true, scale: d.scale, limp: 0 });
     this.root = this.model.root;
     this.pos = new THREE.Vector3(x, game.level.grid.heightAt(x, z), z);
     this.yaw = o.yaw ?? 0;

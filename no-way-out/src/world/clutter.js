@@ -17,6 +17,7 @@ const STYLE = {
   ch2b: { paper: 0.15, debris: 0.8, grime: 1.4, leak: 1.6, puddle: 1.4, ceiling: 0, rust: true },
   ch2c: { paper: 0.1, debris: 1.0, grime: 1.5, leak: 1.5, puddle: 1.8, ceiling: 0.5, rust: true },
   ch3: { paper: 0.5, debris: 1.2, grime: 1.3, leak: 0.8, puddle: 0.8, ceiling: 0, oil: true },
+  ch3b: { paper: 0.9, debris: 0.9, grime: 1.1, leak: 0.9, puddle: 0.6, ceiling: 0.3 },
   ch4: { paper: 1.0, debris: 1.0, grime: 1.3, leak: 1.2, puddle: 0.8, ceiling: 0.3 },
   ch4b: { paper: 1.3, debris: 0.8, grime: 1.0, leak: 0.8, puddle: 0.4, ceiling: 0.6 },
   ch5: { paper: 0.8, debris: 1.0, grime: 0.8, leak: 0.3, puddle: 1.2, ceiling: 0 },

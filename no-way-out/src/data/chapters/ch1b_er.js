@@ -3,6 +3,7 @@
 // Versorgungsgang (fressender Schläfer), Zentrale Notaufnahme (Schleichen zwischen den Kabinen),
 // Wartezimmer hinter Glas (die Scheibe bricht -> Verfolgung), Brandschutztür, Treppe in den Keller,
 // Kellerflur, Pathologie (Kühlfächer, toter NEXARA-Kurier mit Zugangskarte) -> Lastenaufzug U3.
+import { placeSafe, safeEntry } from './_safe.js';
 const PI = Math.PI;
 const K = -3.2; // Bodenhöhe Keller
 
@@ -254,6 +255,10 @@ export default {
     L.checkpoint('stairs', 55.5, 20.5, PI);
     L.checkpoint('keller', 55.5, 31.0, PI);
     L.checkpoint('patho', 25.5, 38, PI);
+
+    // Tresor (freiwillig)
+    placeSafe(L, 'safe_ch1b', 36.0, 41.55, PI);
+    L.item('doc', 25.6, 43.1, { id: 'doc_fach9', doc: 'c1b_fach9', h: 0.96, rot: 0.5 });
   },
 
   ambience(g) {
@@ -270,6 +275,7 @@ export default {
   },
 
   script: [
+    safeEntry('safe_ch1b', { title: 'Tresor · Betäubungsmittel', code: '0326', ask: 'Vierstellig. Vielleicht steht etwas im Eingangsbuch auf dem Schreibtisch.', known: 'read:c1b_patho', note: 'Eingangsbuch: „Sterbezeit von Fach 9, vier Ziffern“.', hint: 'Fußzettel auf dem mittleren Seziertisch: Todeszeit 03:26 Uhr.', loot: { pills: 2, medkit: 1, scalpel: 1 } }),
     // ---------- Halt im Erdgeschoss ----------
     {
       id: 'c1b_start', when: 'start', if: (c) => !c.get('c1b_started'), do: async (c) => {

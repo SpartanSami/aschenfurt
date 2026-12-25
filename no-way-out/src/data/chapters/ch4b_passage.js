@@ -3,6 +3,7 @@
 // Hauptgang verschüttet -> durch das Modegeschäft (Schaufensterpuppen – nicht alle aus Plastik),
 // Fernsehwand mit Nachrichten (NEXARA beschuldigt İlyas), Drogerie (Heilmittel, Suchplakat),
 // Mines Telefon, Frischmarkt voller Infizierter (Ablenkung mit Würfen), Anlieferung: Rolltor -> Lindenstraße.
+import { placeSafe, safeEntry } from './_safe.js';
 const PI = Math.PI;
 
 // Schaufensterpuppen [x, z, yaw, outfit]
@@ -210,6 +211,11 @@ export default {
     L.checkpoint('mode', 37, 19.5, -PI / 2);
     L.checkpoint('markt', 50.5, 21, -PI / 2);
     L.checkpoint('anl', 71.5, 11, -PI / 2);
+
+    // Tresor (freiwillig)
+    placeSafe(L, 'safe_ch4b', 12.42, 30.6, PI / 2);
+    L.item('doc', 19.35, 28.7, { id: 'doc_cafe', doc: 'c4b_cafe', h: 1.08, rot: -1.4 });
+    L.prop('poster', 20.96, 28.4, { rot: -PI / 2, w: 1.0, h: 1.35, y: 1.75, text: 'FRÜHSTÜCK\nklein   7,90\ngroß  12,80\nKuchen  3,60', bg: '#20241f', fg: '#e8e2cc' });
   },
 
   ambience(g) {
@@ -218,7 +224,7 @@ export default {
 
   onLoad(c, info) {
     const g = c.g;
-    if (!info.restored) c.setClock('05:30');
+    if (!info.restored) c.setClock('05:33');
     if (!c.npc('mine')) c.addNpc('mine', 5.0, 21.6, { mode: 'follow' });
     if (!c.npc('ilyas')) c.addNpc('ilyas', 4.0, 19.6, { mode: 'follow' });
     const il = c.npc('ilyas'); if (il && c.get('ilyas_bitten')) il.injured = !c.get('ilyas_saved');
@@ -230,6 +236,7 @@ export default {
   },
 
   script: [
+    safeEntry('safe_ch4b', { title: 'Tresor · Café Linde', code: '1280', ask: 'Vierstellig. Auf der Theke liegt ein Zettel.', known: 'read:c4b_cafe', note: 'Zettel: „Preis vom großen Frühstück, vier Ziffern, kein Komma“.', hint: 'Tafel hinter der Theke: großes Frühstück 12,80 Euro.', loot: { ammo: 16, bandage: 2, scalpel: 1 } }),
     {
       id: 'c4b_start', when: 'start', if: (c) => !c.get('c4b_started'), do: async (c) => {
         c.objective('Durchquere die Linden-Passage. Ausgang über die Anlieferung des Frischmarkts.');

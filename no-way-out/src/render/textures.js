@@ -388,7 +388,7 @@ const GEN = {
       const weave = ((x + y) % 4 < 2 ? 0.04 : -0.04);
       const n = p.fbm(u, v, 4, 1);
       const k = 0.85 + n * 0.25 + weave;
-      return { r: base.r * k, g: base.g * k, b: base.b * k, h: 0.5 + weave * 2, ro: 0.92 };
+      return { r: base.r * k, g: base.g * k, b: base.b * k, h: 0.5 + weave * 0.25 + (n - 0.5) * 0.12, ro: 0.92 };
     });
     if (o.pattern) for (let y = 8; y < s; y += 24) for (let x = 8; x < s; x += 24) p.rect(x, y, 4, 4, 'rgba(255,255,255,0.35)', null, null);
     for (let i = 0; i < (o.dirt ?? 6); i++) p.blob(p.rng.range(0, s), p.rng.range(0, s), p.rng.range(20, 80), 'rgba(60,45,30,0.35)', null, null);
@@ -405,6 +405,10 @@ const GEN = {
       const n = p.fbm(u, v, 5), n2 = p.fbm(u + 3, v + 7, 3, 1);
       const vein = Math.abs(p.noises[3](u * 32, v * 32) - 0.5) < 0.012 ? 1 : 0;
       let c = { r: base.r * (0.85 + n * 0.25), g: base.g * (0.85 + n * 0.25), b: base.b * (0.85 + n * 0.25) };
+      if (o.clean) { // gesunde Haut: feine Poren, leichte Rötung, matter Glanz
+        const po = p.noises[3](u * 90, v * 90) - 0.5; c = mix(c, { r: base.r * 1.02, g: base.g * 0.78, b: base.b * 0.72 }, Math.max(0, n2 - 0.45) * 0.7);
+        return { ...c, h: 0.5 + n * 0.015 + po * 0.03, ro: 0.5 + n2 * 0.14 };
+      }
       c = mix(c, rgb(70, 75, 85), Math.max(0, n2 - 0.55) * 1.4 + vein * 0.35);
       return { ...c, h: 0.5 + n * 0.15, ro: 0.6 + n2 * 0.2 };
     });
@@ -467,11 +471,17 @@ const GEN = {
       const x = (c + 0.22) * (s / cols), y = (r + 0.2) * (s / rows), w = s / cols * 0.56, h = s / rows * 0.55;
       if (r === rows - 1 && o.shop) continue;
       p.rect(x - 4, y - 4, w + 8, h + 8, '#5a5650', '#9a9a9a', null);
-      const lit = p.rng.next() < (o.lit ?? 0.15);
-      p.rect(x, y, w, h, lit ? '#3a3020' : '#14171b', '#303030', '#151515');
+      // Alle Fenster bekommen ein Innenleben; welches gerade leuchtet, würfelt der Shader je Fenster aus
+      p.rect(x, y, w, h, '#14171b', '#303030', '#151515');
       p.rect(x + w / 2 - 1, y, 2, h, '#2a2a2a', '#555', null);
-      if (lit) { E.fillStyle = p.rng.pick(['#ffb866', '#ffcf8a', '#9fb8ff']); E.globalAlpha = 0.65; E.fillRect(x, y, w, h); E.globalAlpha = 1; }
-      else if (p.rng.next() < 0.3) { p.stroke([[x, y + h * 0.3], [x + w * 0.6, y + h]], 2, 'rgba(200,200,200,0.4)', null, null); }
+      const k = r * cols + c, g = E.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#cfcfcf'); g.addColorStop(1, '#8c8c8c'); E.globalAlpha = 0.72; E.fillStyle = g; E.fillRect(x, y, w, h); E.globalAlpha = 1;
+      E.fillStyle = 'rgba(0,0,0,0.62)';
+      if (k % 4 === 0) { E.fillRect(x, y, w * 0.24, h); E.fillRect(x + w * 0.76, y, w * 0.24, h); }                       // Vorhänge
+      else if (k % 4 === 1) for (let q = 0; q < 7; q++) E.fillRect(x, y + h * 0.075 * q, w, h * 0.042);                    // halb herabgelassene Jalousie
+      else if (k % 4 === 2) { E.fillRect(x, y + h * 0.72, w, h * 0.28); E.beginPath(); E.arc(x + w * 0.3, y + h * 0.42, w * 0.085, 0, 7); E.fill(); E.fillRect(x + w * 0.18, y + h * 0.5, w * 0.24, h * 0.5); }   // jemand steht am Fenster
+      else { E.fillRect(x, y, w * 0.4, h); E.fillRect(x, y + h * 0.8, w, h * 0.2); }
+      E.fillStyle = '#000'; E.fillRect(x + w / 2 - 1.5, y, 3, h);
+      if (p.rng.next() < 0.3) p.stroke([[x, y + h * 0.3], [x + w * 0.6, y + h]], 2, 'rgba(200,200,200,0.4)', null, null);
     }
   },
   blood(p, o) { // Alpha-Decal

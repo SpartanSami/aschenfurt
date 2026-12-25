@@ -48,10 +48,10 @@ export class FlashBeam {
           vB = uOn * cone * lenF * nearF * tw / (1.0 + d * d * 0.07);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          float s = (0.012 + aRnd * 0.016) * uScale / max(0.15, -mv.z);
+          float s = (0.0045 + aRnd * aRnd * 0.0085) * uScale / max(0.15, -mv.z);
           // zu kleine Punkte nicht flackern lassen: Größe begrenzen, Helligkeit anpassen
           vB *= clamp(s / 2.0, 0.0, 1.0);
-          gl_PointSize = clamp(s, 2.0, 12.0);
+          gl_PointSize = clamp(s, 2.0, 9.0);
           if (vB < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */`
@@ -59,7 +59,7 @@ export class FlashBeam {
         void main(){
           vec2 q = gl_PointCoord - 0.5;
           float a = 1.0 - smoothstep(0.12, 0.5, length(q));
-          gl_FragColor = vec4(uColor * vB * a * 4.0, 1.0);
+          gl_FragColor = vec4(uColor * vB * a * 3.2, 1.0);
         }`,
     }));
     this.dust.frustumCulled = false;

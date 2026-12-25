@@ -68,8 +68,8 @@ export class Game {
     this.renderer = new Renderer(this.canvas, this.settings);
     const q = QUALITY[this.settings.quality] || QUALITY.medium;
     // Tablets: kleinere Texturen (Speichergrenze für Zeichenflächen in Safari)
-    setTextureQuality(IS_TOUCH ? Math.min(q.texSize, 256) : q.texSize, Math.min(8, this.renderer.r.capabilities.getMaxAnisotropy()));
-    setPhotoQuality(IS_TOUCH && this.settings.quality !== 'high' ? 512 : q.photo, IS_TOUCH || !q.surf ? 256 : 512, Math.min(IS_TOUCH ? 4 : 8, this.renderer.r.capabilities.getMaxAnisotropy()));
+    setTextureQuality(IS_TOUCH ? Math.min(q.texSize, 256) : q.texSize, Math.min(q.aniso || 8, this.renderer.r.capabilities.getMaxAnisotropy()));
+    setPhotoQuality(IS_TOUCH && !/high|ultra/.test(this.settings.quality) ? 512 : q.photo, IS_TOUCH || !q.surf ? 256 : 512, Math.min(IS_TOUCH ? 4 : q.aniso || 8, this.renderer.r.capabilities.getMaxAnisotropy()));
     setSurfaceQuality(q.surf);
     this._modelQuality(q); loadPhotos(); loadModels();   // läuft im Menü schon im Hintergrund
     // Grafikkontext verloren (z. B. iPad im Hintergrund unter Speicherdruck): nach der Wiederherstellung neu laden,
@@ -179,7 +179,7 @@ export class Game {
     document.body.classList.toggle('center-dot', !!this.settings.centerDot);
     if (this.level) this.level.lights.calm = !!this.settings.calmLights;
   }
-  _modelQuality(q) { const low = !q.surf || (IS_TOUCH && this.settings.quality !== 'high'); setModelQuality(low ? 1 : 0, low || IS_TOUCH ? 256 : 512); }
+  _modelQuality(q) { const low = !q.surf || (IS_TOUCH && !/high|ultra/.test(this.settings.quality)); setModelQuality(low ? 1 : 0, low || IS_TOUCH ? 256 : 512); }
   setQuality(name) {
     this.settings.quality = name;
     const q = QUALITY[name];
@@ -799,12 +799,17 @@ export class Game {
     if (dt <= 0) dt = 0.001;
     this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     this.input.beginFrame(dt);
+    // Wucht eines Treffers: das Bild hält für einen Wimpernschlag fast an
+    if (this.stopT > 0) { this.stopT -= dt; dt *= 0.08; }
     try { this.update(dt); } catch (e) { console.error(e); if (this.debug) this.hud.toast('Fehler: ' + e.message); }
     this.render(dt);
     // nur im laufenden Spiel nachregeln (Ladepausen und Menüs verfälschen die Bildrate)
     if (this.mode === 'play' && !this.renderer.noAdapt) this.renderer.adapt();
     this.input.endFrame();
   }
+
+  // Sehr kurzer Stopp bei schweren Treffern (0,04–0,08 s); abgeschaltet, wenn ruhige Kamera gewünscht ist
+  hitStop(sec) { if (this.settings.shake > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.stopT = Math.max(this.stopT || 0, sec); }
 
   update(dt) {
     if (this.touchUI) this.touchUI.update();
@@ -914,7 +919,7 @@ export class Game {
       const dx = z.pos.x - fl.position.x, dz = z.pos.z - fl.position.z, d = Math.hypot(dx, dz);
       if (d < bt && d > 0.05 && (dx * this.flashDir.x + dz * this.flashDir.z) / d > 0.9) bt = d;
     }
-    const near = Math.min(1, Math.max(0, (bt - 0.5) / 4.2)), k = 0.3 + 0.7 * near * (2 - near);
+    const k = Math.min(1, Math.max(0.12, bt * bt * 0.095));   // auf nahen Flächen immer gleich hell, wie bei einer Kamera mit Belichtungsautomatik
     this._flK = (this._flK ?? k) + (k - (this._flK ?? k)) * Math.min(1, dt * 6);
     fl.intensity = p.flashlight ? (p.mode !== 'hidden' ? 26 * this._flK : 8) : 0;
     this.bounceT += (bt - this.bounceT) * Math.min(1, dt * 10);
@@ -933,6 +938,8 @@ export class Game {
     const cam = this.camView ? this.secCam : this.camera;
     const vm = this.camView || this.mode === 'dead' ? null : this.hands.scene;
     this.level.vision.update(dt, cam.position, this.scene.fog ? this.scene.fog.density : 0.03, [...this.zombies, ...this.npcs]);
+    this.renderer.level = this.level;
+    if (this.renderer.mirror) this.renderer.mirrorHide = [this.beam.dust, this.beam.shaft, this.fx.rain, this.level.root.getObjectByName('clutter')];
     this.renderer.render(this.scene, cam, vm, this.hands.camera, dt);
   }
 

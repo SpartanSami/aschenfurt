@@ -2,6 +2,7 @@
 // Halden-Institut, Ebene U3: Empfang, Dekontaminationsschleuse, Laborflur mit Glaswänden,
 // Zellentrakt (Elif 009, Zelle 017), Mine im Beobachtungsraum (Entscheidung: Kryo-Box),
 // Serverraum (ARGUS, Arendt), optional Kühlraum B (Serum S-17), Sterilisation: Schleusen-Flucht + Lüftungsschacht.
+import { placeSafe, safeEntry } from './_safe.js';
 const PI = Math.PI;
 
 export default {
@@ -119,7 +120,7 @@ export default {
     L.prop('counter', 13.5, 27.2, { w: 4.5, d: 0.8, monitors: 2, mat: 'plastic_white', papers: true });
     L.prop('chairs_row', 9.0, 33.0, { n: 4, rot: PI / 2 });
     L.prop('plant', 8.5, 25.5, {}); L.prop('plant', 19.4, 25.5, {});
-    L.prop('label', 13.5, 25.02, { text: 'NEXARA  ·  HALDEN-INSTITUT', w: 3.6, h: 0.5, y: 2.5, bg: '#0b2a4a', fg: '#e8f4ff', glow: true });
+    L.prop('label', 13.5, 25.02, { text: 'NEXARA  ·  HALDEN-INSTITUT  ·  SEIT 1991', w: 3.6, h: 0.5, y: 2.5, bg: '#0b2a4a', fg: '#e8f4ff', glow: true });
     L.prop('hazmat', 19.6, 29.0, { rot: -PI / 2 });
     L.prop('hazmat', 19.6, 33.0, { rot: -PI / 2 });
     L.prop('gurney', 11.5, 35.2, { rot: 0.3, body: true, blood: true });
@@ -249,6 +250,11 @@ export default {
     L.checkpoint('mine', 60.5, 22.5, PI);
     L.checkpoint('south', 60.5, 39.5, PI);
     L.checkpoint('tunnel', 52, 65.5, PI / 2);
+
+    // Tresor (freiwillig)
+    placeSafe(L, 'safe_ch2', 30.6, 39.55, PI);
+    L.item('doc', 29.35, 35.1, { id: 'doc_zettel2', doc: 'c2_zettel', h: 0.78, rot: 0.2 });
+    L.item('doc', 39.2, 37.65, { id: 'doc_fest', doc: 'c2_festschrift', h: 0.7, rot: -0.4 });
   },
 
   ambience(g) {
@@ -273,6 +279,7 @@ export default {
   },
 
   script: [
+    safeEntry('safe_ch2', { title: 'Tresor · Dr. Arendt', code: '1974', ask: 'Vierstellig. Auf dem Schreibtisch liegt ein Haftzettel.', known: 'read:c2_zettel', note: 'Haftzettel: „Das echte Gründungsjahr, nicht das vom Schild“.', hint: 'Festschrift im Lager gegenüber: Das Institut wurde 1974 gegründet.', loot: { ammo: 14, medkit: 1, scalpel: 1 } }),
     {
       id: 'c2_arrive', when: 'start', if: (c) => !c.get('c2_arrived'), do: async (c) => {
         c.flag('c2_arrived');

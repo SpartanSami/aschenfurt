@@ -1,5 +1,6 @@
 // First-Person-Spieler: Bewegung, Ausdauer, Schleichen, Klettern, Verstecken, Interaktion,
 // Verletzungszustände, Heilung, Werfen, Kamera (Head-Bob, Wackeln, Verletzungs-Schwanken).
+import { ripple } from '../render/materials.js';
 import * as THREE from 'three';
 import { PLAYER, NOISE } from '../core/config.js';
 import { clamp, damp, lerp, angleDiff } from '../core/rng.js';
@@ -245,6 +246,7 @@ export class Player {
     const mul = (this.game.chapterNoiseMul || 1) * (this.crouched || this.sprinting ? 1 : clamp(this.speedNow / PLAYER.walk, 0.4, 1));
     this.game.noise.emit(this.pos.x, this.pos.z, r * mul, 'step');
     this.game.audio.footstep(this.surface(), this.crouched ? 0.25 : this.sprinting ? 1 : 0.55);
+    if (this.wading) ripple(this.pos.x, this.pos.z, this.crouched ? 0.45 : this.sprinting ? 1.2 : 0.8);
   }
   surface() {
     const g = this.game.level.grid;
@@ -365,7 +367,7 @@ export class Player {
       a.done = true;
       g.audio.play('stab', { vol: 0.8 });
       g.fx.puff(h.x, h.y - 0.1, h.z, { n: 26, w: 0.15, d: 0.15, size: 0.09, life: 0.7, color: 0x6a0c0a });
-      this.trauma = Math.min(1, this.trauma + 0.25);
+      this.trauma = Math.min(1, this.trauma + 0.25); g.hitStop(0.07);
       g.stats.kills++; g.stats.stealth = (g.stats.stealth || 0) + 1;
       if (z.alive) z.die(true);
       g.noise.emit(this.pos.x, this.pos.z, 2.2, 'hide');

@@ -1,9 +1,11 @@
 // Requisiten für das Hochhaus Nordring (Treppenhaus, Wohnungen, Dach) sowie die Aufbauten der beweglichen
 // Plattformen (Aufzugskabine, Fassadengondel) und der Tresor.
+import { limbGeo, handGeo } from '../ai/anatomy.js';
+import { figureMat } from '../ai/humanoid.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PROPS, PropCtx } from './props.js';
-import { getMat, colorMat, emissiveMat, signMat, screenMat } from '../render/materials.js';
+import { getMat, colorMat, emissiveMat, signMat, screenMat, UV_SCALE, V_FULL } from '../render/materials.js';
 import { cityPaneMat } from './skyline.js';
 
 const PI = Math.PI;
@@ -124,6 +126,7 @@ PROPS.laundry = (c) => { for (const s of [-1, 1]) { c.cyl(0.01, 0.01, 1.1, 'chro
 
 // ================= Treppenhaus =================
 // Geschlossene Wohnungstür als Wandteil: Zarge, Blatt, Spion, Klingelschild, Fußmatte
+PROPS.trashbag = (c) => { c.box(0.5, 0.5, 0.42, 'black', 0, 0.25, 0); };
 PROPS.flatdoor = (c, o) => {
   c.box(1.06, 2.14, 0.05, 'wood', 0, 1.07, 0.0); c.box(0.9, 2.04, 0.05, o.mat || 'door_h', 0, 1.02, 0.025); c.cyl(0.012, 0.012, 0.02, 'chrome', 0, 1.5, 0.056, { rx: PI / 2 }); c.box(0.03, 0.2, 0.012, 'chrome', 0.37, 1.04, 0.056); c.cyl(0.01, 0.01, 0.12, 'chrome', 0.32, 1.06, 0.085, { rz: PI / 2 });
   if (o.no) c.box(0.12, 0.07, 0.006, signMat(String(o.no), { bg: '#d8d2c0', fg: '#1c1c1c', w: 128, h: 72, fontPx: 46 }), 0, 1.66, 0.054);
@@ -213,7 +216,7 @@ export function buildLift(level, lift) {
 PROPS.shaftdoors = (c, o) => {
   for (const f of o.floors) {
     const y = f.y, lit = f.lit !== false; c.box(1.3, 2.3, 0.04, 'metal_dark', 0, y + 1.12, 0.02); if (!f.gap) c.box(1.0, 2.05, 0.03, 'door_metal', 0, y + 1.03, 0.045); else c.box(0.72, 2.05, 0.03, 'door_metal', 0.14, y + 1.03, 0.045);
-    c.box(0.14, 0.75, 0.012, lit ? emissiveMat(f.color ?? 0xffc27a, 1.5) : 'black', f.gap ? 0.14 : 0, y + 1.45, 0.064); if (f.gap) c.box(0.3, 2.05, 0.012, lit ? emissiveMat(f.color ?? 0x8a5a30, 0.5) : 'black', -0.35, y + 1.03, 0.03);
+    c.box(0.14, 0.75, 0.012, lit ? emissiveMat(f.color ?? 0xffc27a, 1.5) : 'black', f.gap ? 0.14 : 0, y + 1.45, 0.064); if (f.gap) c.box(0.3, 2.05, 0.012, lit ? emissiveMat(f.color ?? 0x8a5a30, 0.5) : 'black', -0.35, y + 1.03, 0.047);
     c.box(0.34, 0.34, 0.006, signMat(String(f.n), { bg: '#8a867a', fg: '#1d1c1a', w: 128, h: 128, fontPx: 96 }), 1.0, y + 1.5, 0.008); c.box(1.3, 0.12, 0.05, 'concrete', 0, y - 0.06, 0.03);
     if (lit) c.lights.push({ x: 0, z: 0.5, y: y + 1.45, color: f.color ?? 0xffc27a, intensity: 3, range: 3.4, noMesh: true, mode: f.mode || 'steady' });
   }
@@ -230,3 +233,38 @@ PROPS.window = (c, o) => {
   // Bläulich-oranger Schein von draußen
   if (o.glow !== false) c.lights.push({ x: 0, z: 0.75, y: cy, color: o.glowColor ?? 0x7d8fb4, intensity: o.glow ?? 2.6, range: 5, noMesh: true, mode: 'steady' });
 };
+
+// ================= Kulisse und Figurenteile =================
+// Nachbarhäuser rund um den Hof: Fassaden und flache Dächer als wenige große Flächen (immer sichtbar, ohne Kollision)
+export function cityBlocks(level, list) {
+  const bins = new Map(), quad = (mat, pts, n, uv) => { if (!bins.has(mat)) bins.set(mat, { p: [], n: [], u: [], c: [], i: [] }); const b = bins.get(mat), k = b.p.length / 3; pts.forEach((q, j) => { b.p.push(...q); b.n.push(...n); b.u.push(...uv[j]); b.c.push(1, 3, 3); }); b.i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  for (const o of list) {
+    const f = o.mat || 'facade2', su = (UV_SCALE[f] || [2, 2])[0], sv = V_FULL[f] || (UV_SCALE[f] || [2, 2])[1], r = o.roof || 'roofing', [ru, rv] = UV_SCALE[r] || [2, 2], { x0, z0, x1, z1, y0, y1 } = o;
+    const side = (ax, az, bx, bz, n) => { const L = Math.hypot(bx - ax, bz - az) / su, h0 = y0 / sv, h1 = y1 / sv, k = Math.abs(Math.round(ax * 3 + az * 7 + n[0] * 11 + n[2] * 5)) % 97; quad(f, [[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], n, [[k, h0], [k + L, h0], [k + L, h1], [k, h1]]); };
+    side(x0, z1, x1, z1, [0, 0, 1]); side(x1, z0, x0, z0, [0, 0, -1]); side(x1, z1, x1, z0, [1, 0, 0]); side(x0, z0, x0, z1, [-1, 0, 0]);
+    quad(r, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], [[x0 / ru, -z1 / rv], [x1 / ru, -z1 / rv], [x1 / ru, -z0 / rv], [x0 / ru, -z0 / rv]]);
+  }
+  const grp = new THREE.Group(); grp.userData.always = true; grp.name = 'kulisse';
+  for (const [mat, b] of bins) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); grp.add(new THREE.Mesh(g, getMat(mat))); }
+  level.root.add(grp); return grp;
+}
+
+// Arme, die durch den Türspalt der 8. Etage greifen. o.on = true → sie kommen heraus
+export function grabArms(level, x, y, z, rot, n = 5) {
+  const root = new THREE.Group(), arms = [];
+  // Gliedmaßen hängen in der Vorlage nach unten (−Y); hier zeigen sie nach vorn (+Z)
+  for (let i = 0; i < n; i++) {
+    const a = new THREE.Group(), f = new THREE.Group(), h = new THREE.Group(), side = i % 2 ? 1 : -1, skin = figureMat('skin', ['zombie', 'zombie2', 'zombie3'][i % 3]), cloth = figureMat('cloth', ['#2e3238', '#5a3a30', '#3d4a3a'][i % 3]);
+    const part = (g, m, p) => { const q = new THREE.Mesh(g, m); q.rotation.x = -PI / 2; q.castShadow = q.receiveShadow = true; p.add(q); return q; };
+    a.position.set(-0.44 + (i * 0.13) % 0.26, 0.55 + i * 0.27, 0); part(limbGeo('upperarm', 0.36, { cloth: 1, seed: i }), cloth, a); f.position.z = 0.36; a.add(f);
+    part(limbGeo('forearm', 0.3, { seed: i }), skin, f); if (i % 3) part(limbGeo('forearm', 0.3, { cloth: 1, wide: 1.14, until: 0.45, bend: 0.1, seed: i }), cloth, f);
+    h.position.z = 0.295; f.add(h); part(handGeo(side, true), skin, h).rotation.set(-PI / 2, 0, i * 1.3, 'XYZ'); root.add(a); arms.push({ a, f, h, p: i * 1.7 });
+  }
+  root.position.set(x, y, z); root.rotation.y = rot; root.visible = false; root.userData.always = true; level.root.add(root);
+  const o = { root, on: false, k: 0 };
+  level.updaters.push((dt, t) => {
+    o.k += ((o.on ? 1 : 0) - o.k) * Math.min(1, dt * 5); root.visible = o.k > 0.02; if (!root.visible) return;
+    for (const q of arms) { const s = Math.sin(t * 5.2 + q.p), u = Math.sin(t * 3.1 + q.p * 2); q.a.position.z = -0.85 + o.k * (0.78 + 0.16 * s); q.a.rotation.set(0.12 * u, 0.3 * u, 0); q.f.rotation.set(-0.12 + 0.32 * s, 0.28 * u, 0); q.h.rotation.set(0.35 * s, 0, 0.7 * u); }
+  });
+  return o;
+}

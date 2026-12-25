@@ -103,7 +103,7 @@ export function cityPaneMat() { if (!paneMat) { paneMat = new THREE.ShaderMateri
 export class Skyline {
   constructor(level, o = {}) {
     this.level = level; this.o = o; const g = level.grid; this.game = level.game;
-    const q = { low: [8, 2], medium: [11, 3], high: [16, 4] }[this.game.settings.quality] || [11, 3];
+    const q = { low: [8, 2], medium: [11, 3], high: [16, 4], ultra: [20, 4] }[this.game.settings.quality] || [11, 3];
     U.uStreet.value = o.street ?? 0; U.uDim.value = o.dim ?? 1; const m = o.margin ?? 4; U.uHole.value.set(...(o.hole || [-m, -m, g.w + m, g.h + m]));
     const cx = g.w / 2, cz = g.h / 2; (o.fires || [[0.5, 150, 1], [2.6, 210, 0.9], [4.4, 120, 0.8]]).forEach(([az, r, w], i) => U.uFire.value[i].set(cx + Math.sin(az) * r, (o.street ?? 0) + 6, cz + Math.cos(az) * r, w));
     const b = o.beam || [3.0, 260]; U.uBeam.value.set(cx + Math.sin(b[0]) * b[1], o.street ?? 0, cz + Math.cos(b[0]) * b[1]);
@@ -117,6 +117,7 @@ export class Skyline {
     U.uTime.value = time; const cam = this.game.camera, H = this.game.renderer.r.domElement.height || 720; U.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / H;
     if (this.o.storm !== false) { this.next -= dt; if (this.next <= 0) { this.next = 16 + Math.random() * 24; this.lightning(0.5 + Math.random() * 0.5); } }
     this.flash = Math.max(0, this.flash - dt * (this.flash > 0.45 ? 5 : 1.1)); const f = this.flash * (this.game.settings.calmLights ? 0.3 : 1) * (0.8 + 0.2 * Math.sin(time * 60)); U.uFlash.value = f;
-    const c = cam.position, r = this.level.def.rooms[this.level.grid.room[this.level.grid.idx(Math.floor(c.x), Math.floor(c.z))]], out = r && r.outdoor; const h = this.game.hemi; if (h) h.intensity = (this.game.chapter.env.hemi ?? 0.05) + (out ? f * 0.9 : 0);
+    const c = cam.position, r = this.level.def.rooms[this.level.grid.room[this.level.grid.idx(Math.floor(c.x), Math.floor(c.z))]], out = r && r.outdoor; const h = this.game.hemi; this.outK = (this.outK ?? (out ? 1 : 0)) + ((out ? 1 : 0) - (this.outK ?? 0)) * Math.min(1, dt * 1.5);
+    if (h) h.intensity = (this.game.chapter.env.hemi ?? 0.05) + this.outK * ((this.o.hemi ?? 0) + f * 0.9);   // draußen heller als in den Wohnungen
   }
 }

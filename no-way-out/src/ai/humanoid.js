@@ -2,16 +2,16 @@
 // (Schlurfen, Hinken, Rennen, Greifen, Schlagen, Aufstehen, Sitzen, Knien, Suchen, Zucken).
 // Wird für Zombies und Begleiter (Mine, İlyas) verwendet.
 import * as THREE from 'three';
-import { patchGrid } from '../render/materials.js';
+import { patchGrid, clothDetail } from '../render/materials.js';
 import { getTex } from '../render/textures.js';
 import { damp, clamp } from '../core/rng.js';
 import * as A from './anatomy.js';
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const matCache = new Map();
-function mat(key, make) { if (!matCache.has(key)) matCache.set(key, patchGrid(make())); return matCache.get(key); }
+function mat(key, make, ...det) { if (!matCache.has(key)) matCache.set(key, patchGrid(make(), ...det)); return matCache.get(key); }
 function texMat(kind, opts, extra = {}) {
-  return mat(kind + JSON.stringify(opts), () => { const t = getTex(kind, opts, 256); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, vertexColors: true, ...extra }); });
+  return mat(kind + JSON.stringify(opts), () => { const t = getTex(kind, opts, 256); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, vertexColors: true, ...extra }); }, ...(kind === 'cloth' ? clothDetail() : []));
 }
 
 export const OUTFITS = {
@@ -33,8 +33,8 @@ export const OUTFITS = {
   mannequin2: { top: ['cloth', { color: '#8a2a3a', dirt: 1 }], bottom: ['cloth', { color: '#c8c0b0', dirt: 1 }], human: true },
   mannequin3: { top: ['cloth', { color: '#d8d4c8', pattern: true, dirt: 1 }], bottom: ['cloth', { color: '#3a4a5a', dirt: 1 }], human: true, coat: true },
   // Begleiter
-  mine: { top: ['cloth', { color: '#e8ecec', dirt: 3 }], bottom: ['cloth', { color: '#2c3440', dirt: 2 }], coat: true, human: true },
-  ilyas: { top: ['cloth', { color: '#3a4a3e', dirt: 5 }], bottom: ['cloth', { color: '#2a2a30', dirt: 4 }], human: true },
+  mine: { top: ['cloth', { color: '#6e2a34', dirt: 2 }], bottom: ['cloth', { color: '#27303c', dirt: 2 }], over: ['cloth', { color: '#cfd4d2', dirt: 6, blood: 1 }], kit: 'arzt', human: true },
+  ilyas: { top: ['cloth', { color: '#33414f', dirt: 5 }], bottom: ['cloth', { color: '#2a2a30', dirt: 4 }], over: ['cloth', { color: '#b8541c', dirt: 7 }], kit: 'warnweste', human: true },
 };
 
 const SKIN = {
@@ -42,10 +42,13 @@ const SKIN = {
   zombie2: ['skin', { color: '#6c7262', wounds: 8 }],
   zombie3: ['skin', { color: '#857468', wounds: 5 }],
   koloss: ['skin', { color: '#8d8078', wounds: 16 }],
-  human: ['skin', { color: '#c49a7c', wounds: 0 }],
-  human2: ['skin', { color: '#b88a6a', wounds: 0 }],
+  human: ['skin', { color: '#c49a7c', wounds: 0, clean: true }],
+  human2: ['skin', { color: '#b88a6a', wounds: 0, clean: true }],
   plastic: ['metal', { color: '#d9d5cd', rough: 0.35, scratches: 3 }],
 };
+
+// Material für einzelne Körperteile außerhalb einer Figur (z. B. Arme im Türspalt)
+export const figureMat = (kind, v) => (kind === 'skin' ? texMat(SKIN[v][0], SKIN[v][1]) : texMat('cloth', { color: v, dirt: 8, blood: 3 }));
 
 function limb(r, len, m) {
   const g = new THREE.CapsuleGeometry(r, len, 4, 8);
@@ -108,6 +111,8 @@ export class Humanoid {
     M(this.hips, A.pelvisGeo(seed), bottom);
     this.spine = J(this.hips, 0, 0.08, 0);
     M(this.spine, A.torsoGeo(o.bulk ? 'bulk' : outfit.coat ? 'coat' : 'shirt', seed), top);
+    if (!o.bulk) M(this.spine, A.yokeGeo(seed, { w: outfit.kit === 'arzt' ? 0.215 : 0.207 }), outfit.kit === 'arzt' ? texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }) : top);
+    if (outfit.over) this._overclothes(M, outfit, seed, texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }));
     if (outfit.skirt) { const sk = M(this.hips, A.skirtGeo(0.52, 0.165, 0.235, seed), top); sk.position.y = 0.1; sk.material.side = THREE.DoubleSide; }
     if (outfit.coat) { const ct = M(this.hips, A.skirtGeo(0.66, 0.178, 0.25, seed + 5), top); ct.position.y = 0.12; ct.material.side = THREE.DoubleSide; }
     if (o.growths) M(this.spine, A.growthGeo(seed), skin);
@@ -116,18 +121,27 @@ export class Humanoid {
     this.head = J(this.neck, 0, 0.066, -0.014);
     // Kopf-Mittelpunkt liegt 0,1 m über dem Halsgelenk; der Unterkiefer ist ein eigenes, passgenaues Stück
     const hg = J(this.head, 0, 0.1, 0); this.head.scale.setScalar(1.13);
-    M(hg, A.headGeo(seed, gaunt), skin);
+    M(hg, A.headGeo(seed, gaunt, !!o.awake), skin);
     M(hg, A.eyeGeo(), plastic ? skin : whiteM, false); if (!plastic) M(hg, A.irisGeo(), irisM, false);
     this.jaw = J(this.head, 0, 0.05, -0.02);
-    M(this.jaw, A.jawGeo(seed, gaunt), skin);
+    M(this.jaw, A.jawGeo(seed, gaunt, !!o.awake), skin);
     if (!plastic) {
       M(hg, A.mouthGeo(), mouthM, false);
       const tu = M(hg, A.teethGeo(true), teethM, false); tu.position.set(0, -0.036, -0.047);
       const tl = M(this.jaw, A.teethGeo(false), teethM, false); tl.position.set(0, -0.0, -0.028);
     }
-    if (o.hairStyle !== 'none') M(hg, A.hairGeo(o.hairStyle === 'long' ? 'long' : seed === 3 && zombie ? 'thin' : 'short', seed), hairD);
+    const tail = o.hairStyle === 'tail';
+    if (o.hairStyle !== 'none') M(hg, A.hairGeo(o.hairStyle === 'long' ? 'long' : tail ? 'tail' : o.hairStyle === 'neat' ? 'neat' : seed === 3 && zombie ? 'thin' : 'short', seed), hairD);
+    if (tail) M(hg, A.ponyGeo(seed), hairD);
+    if (!zombie && !plastic) {
+      M(hg, A.browGeo(tail ? 0.92 : 1.06, seed), hairD, false);
+      const lip = mat('lip' + (tail ? 1 : 0), () => new THREE.MeshStandardMaterial({ color: tail ? 0x9c5550 : 0x93604f, roughness: 0.5, vertexColors: true }));
+      M(hg, A.lipGeo(true), lip, false); M(this.jaw, A.lipGeo(false), lip, false);
+      if (o.beard) { M(hg, A.moustacheGeo(), hairD, false); M(this.jaw, A.beardGeo(seed), hairD, false); }
+    }
     // Arme
-    const armMat = o.shortSleeves ? skin : top, armCloth = armMat !== skin;
+    const sleeve = outfit.kit === 'arzt' ? texMat(outfit.over[0], outfit.over[1], { side: THREE.DoubleSide }) : top;
+    const armMat = o.shortSleeves ? skin : sleeve, armCloth = armMat !== skin;
     this.shL = J(this.spine, -0.176, 0.445, 0); this.shR = J(this.spine, 0.176, 0.445, 0);
     M(this.shL, A.limbGeo('upperarm', 0.3, armCloth ? { cloth: 1, seed } : {}), armMat);
     M(this.shR, A.limbGeo('upperarm', 0.3, armCloth && !o.tornSleeve ? { cloth: 1, seed: seed + 3 } : {}), o.tornSleeve ? skin : armMat);
@@ -136,7 +150,7 @@ export class Humanoid {
     const longS = outfit.coat || /security|soldier|suit|hazmat|mine|ilyas/.test(o.outfit || '');
     for (const [el, side] of [[this.elL, -1], [this.elR, 1]]) {
       M(el, A.limbGeo('forearm', 0.27, {}), skin);
-      if (longS && !(side === 1 && o.tornSleeve)) M(el, A.limbGeo('forearm', 0.27, { cloth: 1, wide: 1.12, until: 0.86, bend: 0.1, seed: side + 2 }), top);
+      if (longS && !(side === 1 && o.tornSleeve)) M(el, A.limbGeo('forearm', 0.27, { cloth: 1, wide: 1.12, until: 0.86, bend: 0.1, seed: side + 2 }), sleeve);
       const h = M(el, A.handGeo(side, zombie), skin); h.position.y = -0.265; el.userData.hand = h;
     }
     // Beine
@@ -184,6 +198,28 @@ export class Humanoid {
     this.lookYaw = 0; this.lookPitch = 0;
     this.time = Math.random() * 10;
     this.crouch = 0;
+  }
+
+  // Kleidung und Ausrüstung der Begleiter: offener Arztkittel mit Notfalltasche bzw. Warnweste mit Funkgerät
+  _overclothes(M, outfit, seed, over) {
+    const P = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, to = this.spine) => { const q = M(to, geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); return q; };
+    const flat = (hex, r = 0.6, k = 0, e = 0) => mat('kit' + hex + r + e, () => new THREE.MeshStandardMaterial({ color: hex, roughness: r, metalness: k, side: THREE.DoubleSide, ...(e ? { emissive: hex, emissiveIntensity: e } : {}) })), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    if (outfit.kit === 'arzt') {
+      M(this.spine, A.jacketGeo(seed, { gap: 0.2, v: 0.42 }), over); const t = M(this.hips, A.coatTailGeo(0.47, seed + 5), over); t.position.y = 0.11; M(this.spine, A.lapelGeo(), over);
+      // Namensschild, Stifte in der Brusttasche
+      P(B(0.052, 0.072, 0.003), flat(0xe9ebe6, 0.4), -0.086, 0.27, -0.146, 0.05, 0.28, 0.03); P(B(0.053, 0.018, 0.004), flat(0x1f5f9a, 0.4), -0.086, 0.297, -0.146, 0.05, 0.28, 0.03); P(B(0.02, 0.02, 0.004), flat(0x8a6a52, 0.6), -0.096, 0.27, -0.1475, 0.05, 0.28, 0.03);
+      for (const [x, h] of [[0.088, 0x1c2c6a], [0.1, 0x9a1f18]]) P(new THREE.CylinderGeometry(0.0035, 0.0035, 0.05, 6), flat(h, 0.3), x, 0.31, -0.14, 0.06, 0, 0.05);
+      // Notfalltasche
+      M(this.spine, A.strapGeo(), flat(0x2b1512, 0.85)); const bag = P(A.bagGeo(), mat('bag', () => new THREE.MeshStandardMaterial({ color: 0x7c1f1a, roughness: 0.75, vertexColors: true })), -0.225, -0.12, 0.0, 0, 0, -0.06);
+      for (const [w, h] of [[0.075, 0.024], [0.024, 0.075]]) { const c = new THREE.Mesh(B(0.002, h, w), flat(0xdedbd2, 0.6)); c.position.set(-0.0565, 0, 0); bag.add(c); }
+    } else {
+      M(this.spine, A.jacketGeo(seed, { gap: 0.13, v: 0.34, sleeveless: true, kx: 1.1, kz: 1.2 }), over);
+      const refl = mat('reflex', () => new THREE.MeshStandardMaterial({ color: 0xc9cdc8, roughness: 0.32, metalness: 0.35, side: THREE.DoubleSide })); for (const y of [0.03, 0.17]) M(this.spine, A.bandGeo(y, 0.045, seed), refl);
+      // Gürtel mit Funkgerät und Schlüsselbund, Kragen der Arbeitsjacke
+      const col = new THREE.TorusGeometry(0.07, 0.014, 6, 18, Math.PI * 1.5); P(col, texMat(outfit.top[0], outfit.top[1]), 0, 0.485, 0.0, Math.PI / 2 - 0.2, 0, -Math.PI * 0.25).scale.set(1, 0.85, 1.9);
+      P(B(0.036, 0.1, 0.05), flat(0x141517, 0.5), 0.185, 0.05, -0.02, 0, 0, 0.08, this.hips); P(new THREE.CylinderGeometry(0.004, 0.004, 0.1, 6), flat(0x141517, 0.5), 0.19, 0.14, -0.035, 0, 0, 0.05, this.hips); P(B(0.006, 0.02, 0.02), flat(0x3cff6a, 0.4, 0, 1.2), 0.204, 0.075, -0.02, 0, 0, 0.08, this.hips);
+      const ring = P(new THREE.TorusGeometry(0.018, 0.002, 5, 14), flat(0xb9bcbb, 0.3, 0.8), -0.178, -0.02, -0.05, 0, Math.PI / 2, 0, this.hips); for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(B(0.004, 0.05, 0.011), flat(i % 2 ? 0xb89a4a : 0xaeb2b2, 0.3, 0.8)); k.position.set((i - 1.5) * 0.004, -0.038, (i - 1.5) * 0.008); k.rotation.x = (i - 1.5) * 0.25; ring.add(k); }
+    }
   }
 
   // Zielwinkel der Gelenke je nach Modus berechnen und weich anfahren

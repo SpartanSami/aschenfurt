@@ -54,5 +54,5 @@ export class Heli {
 export function heliWreck(level, x, y, z, yaw) {
   const g = new THREE.Group(), burnt = colorMat(0x14120f, 0.85, 0.3), add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(rx, ry, rz); g.add(o); };
   add(new THREE.SphereGeometry(1.35, 18, 12, 0, 6.3, 0, 1.9), burnt, 0, 0.5, 1.2, 0.5, 0, 0.5); add(new THREE.CylinderGeometry(1.1, 0.75, 3.2, 14, 3, true), burnt, 0.2, 0.7, -0.9, Math.PI / 2, 0, 0.5); add(new THREE.CylinderGeometry(0.4, 0.16, 4.6, 12), burnt, 1.6, 1.0, -4.0, Math.PI / 2 - 0.16, 0, -0.42); add(new THREE.BoxGeometry(0.08, 1.7, 0.85), burnt, 2.5, 1.7, -6.0, -0.35, 0, 0.3); add(new THREE.BoxGeometry(0.3, 0.05, 6.0), burnt, -2.0, 0.55, 0.6, 0.16, 0.8, 0); add(new THREE.BoxGeometry(0.3, 0.05, 3.4), burnt, 2.4, 0.12, 2.4, 0, -0.9, 0.05); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 2 + (i % 5) * 0.8; add(new THREE.BoxGeometry(0.3 + (i % 3) * 0.2, 0.05, 0.25), burnt, Math.cos(a) * r, 0.05, Math.sin(a) * r, (i % 4) * 0.2, a, 0.1); }
-  g.position.set(x, y, z); g.rotation.y = yaw; level.root.add(g); return g;
+  g.position.set(x, y, z); g.rotation.y = yaw; g.userData.always = true; level.root.add(g); return g;
 }

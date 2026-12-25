@@ -187,7 +187,7 @@ export default {
 
   onLoad(c, info) {
     const g = c.g;
-    if (!info.restored) c.setClock('05:38');
+    if (!info.restored) c.setClock('05:39');
     if (!c.npc('mine')) c.addNpc('mine', 14.5, 92.2, { mode: 'follow' });
     if (!c.npc('ilyas')) c.addNpc('ilyas', 16.5, 92.4, { mode: 'follow' });
     const il = c.npc('ilyas'); if (il) il.injured = !c.get('ilyas_saved');

@@ -166,7 +166,7 @@ export default {
 
   onLoad(c, info) {
     const g = c.g;
-    if (!info.restored) c.setClock('05:21');
+    if (!info.restored) c.setClock('05:26');
     if (!c.npc('mine')) c.addNpc('mine', 6.5, 8.2, { mode: 'follow' });
     if (!c.npc('ilyas')) c.addNpc('ilyas', 5.2, 6.8, { mode: 'follow' });
     const il = c.npc('ilyas'); if (il && c.get('ilyas_bitten')) il.injured = !c.get('ilyas_saved');
@@ -312,7 +312,7 @@ export default {
     {
       id: 'c4_exit', when: 'enter:exit', do: async (c) => {
         c.msg('unknown', 'UNBEKANNT', 'Der Notausstieg führt in die Linden-Passage. Von dort hoch zur Lindenstraße.');
-        c.setClock('05:30');
+        c.setClock('05:33');
         await c.endChapter('ch4b');
       },
     },

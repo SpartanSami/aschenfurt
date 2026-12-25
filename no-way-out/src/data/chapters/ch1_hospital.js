@@ -1,6 +1,7 @@
 // KAPITEL 1 – DAS KRANKENHAUS
 // Station 3 des Klinikums St. Elisabeth: Erwachen, erste Begegnung, Schleichen, Intensivstation (Verfolgung + Versteck),
 // OP-Trakt im Dunkeln, Sicherheitsbüro (Kameras), Notstrom -> Horde -> Lastenaufzug in letzter Sekunde.
+import { placeSafe, safeEntry } from './_safe.js';
 const PI = Math.PI;
 
 export default {
@@ -300,6 +301,10 @@ export default {
     L.checkpoint('umkleide', 33.5, 26.5, PI);
     L.checkpoint('op', 27.5, 31, PI);
     L.checkpoint('technik', 34.5, 54.6, PI);
+
+    // Tresor (freiwillig)
+    placeSafe(L, 'safe_ch1', 40.42, 45.3, PI / 2);
+    L.item('doc', 32.45, 25.55, { id: 'doc_karte', doc: 'c1_karte', h: 0.5, rot: -0.3 });
   },
 
   ambience(g) {
@@ -317,6 +322,7 @@ export default {
   },
 
   script: [
+    safeEntry('safe_ch1', { title: 'Tresor · Wachdienst', code: '1709', ask: 'Vierstellig. Der Wachdienst hat den Code sicher irgendwo notiert.', known: 'read:c1_wachbuch', note: 'Wachbuch: „Rolfs Jubiläum – Tag und Monat. Die Karte liegt in der Umkleide.“', hint: 'Glückwunschkarte in der Umkleide: 17. September. Erst der Tag, dann der Monat.', loot: { ammo: 12, bandage: 1, scalpel: 1 } }),
     // ---------- Erwachen ----------
     {
       id: 'c1_intro', when: 'start', if: (c) => !c.get('woke'), do: async (c) => {

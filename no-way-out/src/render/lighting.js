@@ -26,11 +26,12 @@ export class LightSystem {
     this.listenerPos = new THREE.Vector3();
     // Die maßgebliche Deckenlampe wirft echte Schatten (Möbel, Zombies): ein Strahler übernimmt den Großteil ihres Lichts,
     // das Punktlicht aus dem Vorrat behält den Rest als weiche Aufhellung.
-    this.key = null;
-    if (key) {
-      const l = new THREE.SpotLight(0xffffff, 0, 9, 1.16, 0.85, 2); l.castShadow = true;
-      l.shadow.mapSize.set(512, 512); l.shadow.camera.near = 0.25; l.shadow.camera.far = 9; l.shadow.bias = -0.0012; l.shadow.normalBias = 0.045; l.shadow.autoUpdate = false;
-      this.root.add(l); this.root.add(l.target); this.key = { light: l, f: null, next: null, k: 0, n: 0 };
+    // Je nach Qualität übernehmen das ein bis drei Lampen gleichzeitig.
+    this.keys = [];
+    for (let i = 0; i < (key | 0); i++) {
+      const l = new THREE.SpotLight(0xffffff, 0, 9, 1.16, 0.85, 2), px = key > 1 ? 1024 : 512; l.castShadow = true;
+      l.shadow.mapSize.set(px, px); l.shadow.camera.near = 0.25; l.shadow.camera.far = 9; l.shadow.bias = -0.0012; l.shadow.normalBias = 0.045; l.shadow.autoUpdate = false;
+      this.root.add(l); this.root.add(l.target); this.keys.push({ light: l, f: null, k: 0, n: i });
     }
   }
 
@@ -120,29 +121,41 @@ export class LightSystem {
     }
     this.selTimer -= dt;
     if (this.selTimer <= 0) { this.selTimer = 0.12; this._select(px, pz, camPos.y ?? null); }
-    if (this.key) this._updateKey(dt, px, pz, camPos.y ?? 1.6);
+    if (this.keys.length) this._updateKeys(dt, px, pz, camPos.y ?? 1.6);
     for (const s of this.pool) {
       if (!s.fixture) { s.light.intensity = 0; continue; }
       s.fade = Math.min(1, s.fade + dt * 5);
       const f = s.fixture;
-      s.light.intensity = f.intensity * f.cur * s.fade * (this.key && this.key.f === f ? 1 - 0.68 * this.key.k : 1);
+      const K = this.keys.find((k) => k.f === f);
+      s.light.intensity = f.intensity * f.cur * s.fade * (K ? 1 - 0.68 * K.k : 1);
       if (s.light.position.y !== f.y - 0.12 || f.live) s.light.position.set(f.x, f.y - 0.12, f.z);   // bewegte Lampen (Aufzug, Hubschrauber)
     }
   }
 
-  _updateKey(dt, px, pz, py) {
-    const K = this.key, g = this.grid; let best = null, bs = 0;
+  _updateKeys(dt, px, pz, py) {
+    const g = this.grid, cand = [];
     for (const f of this.fixtures) {
       if (!f.on || f.mode === 'off' || !this.powered(f) || f.live) continue;
-      const d2 = (f.x - px) ** 2 + (f.z - pz) ** 2; if (d2 > 90 || Math.abs(f.y - py) > 4.5 || f.y < py + 0.35) continue;
+      const d2 = (f.x - px) ** 2 + (f.z - pz) ** 2; if (d2 > (this.keys.length > 1 ? 150 : 90) || Math.abs(f.y - py) > 4.5 || f.y < py + 0.35) continue;
       let sc = f.intensity * (f.mode === 'broken' || f.mode === 'motion' ? 0.25 + 0.5 * f.cur : 1) / (1 + d2 * 0.22);
-      if (f === K.f) sc *= 1.5;
-      if (sc > bs && g.losLight(f.x, f.z, px, pz)) { bs = sc; best = f; }
+      if (this.keys.some((K) => K.f === f)) sc *= 1.5;   // nicht ständig hin- und herwechseln
+      if (sc > 0.02 && (g.losLight(f.x, f.z, px, pz) || (this.keys.length > 1 && this.vision && this.vision.near(f.x, f.z, 1)))) cand.push([sc, f]);
     }
-    if (best !== K.f) { K.k = Math.max(0, K.k - dt * 3.5); if (K.k === 0) { K.f = best; if (best) { const l = K.light; l.position.set(best.x, best.y - 0.14, best.z); l.target.position.set(best.x, best.y - 5, best.z); l.color.copy(best.color); l.distance = l.shadow.camera.far = Math.max(6, best.range * 1.15); l.shadow.camera.updateProjectionMatrix(); l.shadow.needsUpdate = true; } } }
-    else if (best) K.k = Math.min(1, K.k + dt * 3.5);
-    K.light.intensity = K.f ? K.f.intensity * K.f.cur * K.k * 0.95 : 0;
-    if (++K.n % 2 === 0 && K.light.intensity > 0.01) K.light.shadow.needsUpdate = true;
+    const want = cand.sort((a, b) => b[0] - a[0]).slice(0, this.keys.length).map((c) => c[1]), free = want.filter((f) => !this.keys.some((K) => K.f === f));
+    for (const K of this.keys) {
+      const l = K.light;
+      if (K.f && want.includes(K.f)) K.k = Math.min(1, K.k + dt * 3.5);
+      else {
+        K.k = Math.max(0, K.k - dt * 3.5);
+        if (K.k === 0) {
+          const f = K.f = free.shift() || null;
+          if (f) { l.position.set(f.x, f.y - 0.14, f.z); l.target.position.set(f.x, f.y - 5, f.z); l.color.copy(f.color); l.distance = l.shadow.camera.far = Math.max(6, f.range * 1.15); l.shadow.camera.updateProjectionMatrix(); l.shadow.needsUpdate = true; }
+        }
+      }
+      l.intensity = K.f ? K.f.intensity * K.f.cur * K.k * 0.95 : 0;
+      // Schatten reihum erneuern: jede Lampe jedes zweite bis dritte Bild
+      if (++K.n % Math.max(2, this.keys.length) === 0 && l.intensity > 0.01) l.shadow.needsUpdate = true;
+    }
   }
 
   _select(px, pz, py = null) {
@@ -223,6 +236,6 @@ export class LightSystem {
   dispose() {
     this.scene.remove(this.root);
     for (const s of this.pool) s.light.dispose();
-    if (this.key) this.key.light.dispose();
+    for (const K of this.keys) K.light.dispose();
   }
 }

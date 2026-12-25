@@ -17,7 +17,7 @@ export function rankOf(st, extra = {}) {
   const min = st.time / 60;
   const acc = st.shots ? st.hits / st.shots : 0;
   let score = 100;
-  score -= Math.max(0, min - 75) * 0.45;          // bis 75 Minuten kein Abzug
+  score -= Math.max(0, min - 100) * 0.4;          // bis 100 Minuten kein Abzug (zehn Abschnitte)
   score -= st.deaths * 8;
   if (st.shots >= 10) score += acc >= 0.7 ? 6 : acc >= 0.5 ? 3 : 0;
   score += Math.min(7.5, (extra.fragments || 0) * 1.5);

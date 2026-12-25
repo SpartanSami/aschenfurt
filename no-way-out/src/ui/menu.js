@@ -246,9 +246,9 @@ export class Menu {
   showCredits() {
     const el = h(`<div class="panel credits"><h2>Mitwirkende</h2>
       <p><b>NO WAY OUT</b> – ein First-Person-Survival-Horror-Spiel.</p>
-      <p>Konzept: Sami Kuru<br>Umsetzung, Programmierung, Leveldesign, Story, prozedurale Grafik &amp; Audio: entwickelt mit Claude (Anthropic)</p>
-      <p>Engine: three.js (MIT-Lizenz) · Texturen und Modelle werden zur Laufzeit prozedural erzeugt.</p>
-      <p>Stimmen, Geräusche und Musik: erzeugt mit ElevenLabs (elevenlabs.io).</p>
+      <p>Konzept: Sami Kuru<br>Umsetzung, Programmierung, Leveldesign, Story, Grafik &amp; Ton: entwickelt mit Claude (Anthropic)</p>
+      <p>Engine: three.js (MIT-Lizenz)<br>Oberflächen und viele Möbelmodelle: Poly Haven (polyhaven.com) und ambientCG (ambientcg.com), beide CC0. Figuren, Fahrzeuge, Schauplätze und Effekte wurden für dieses Spiel gebaut.</p>
+      <p>Stimmen, Geräusche und Musik: erzeugt mit ElevenLabs (elevenlabs.io), nichtkommerzielle Nutzung.</p>
       <p class="small">Alle Personen, Firmen und Orte sind frei erfunden.</p>
       <div class="row"><button data-a="back">Zurück</button></div></div>`);
     el.addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.a === 'back') (this.game.mode === 'menu' ? this.showMain() : null); });
@@ -282,7 +282,7 @@ export class Menu {
         `<h4>Knopfbelegung <button class="mini" data-a="resetpad">Standard</button></h4><p class="small">${padGlyph('ls')} Laufen (leicht drücken = schleichen) &nbsp; ${padGlyph('rs')} Umsehen &nbsp; ${padGlyph(12)} Lampe &nbsp; ${padGlyph(13)} Heilen</p>
         <div class="binds">${Object.keys(PAD_ACTIONS).map((a) => `<div class="bind"><span>${PAD_ACTIONS[a]}</span><button data-pad="${a}">${padGlyph(s.pad[a])}</button></div>`).join('')}</div>`;
     } else if (tab === 'gfx') {
-      body = select('quality', 'Grafikqualität', [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']]) + slider('renderScale', 'Auflösung (Renderskalierung)', 0.5, 1, 0.05, pct) + check('autoRes', 'Auflösung automatisch anpassen (flüssiger)') + slider('fov', 'Sichtfeld', 60, 95, 1, (v) => v + '°') +
+      body = select('quality', 'Grafikqualität', [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra (schnelle Grafikkarte)']]) + slider('renderScale', 'Auflösung (Renderskalierung)', 0.5, 1, 0.05, pct) + check('autoRes', 'Auflösung automatisch anpassen (flüssiger)') + slider('fov', 'Sichtfeld', 60, 95, 1, (v) => v + '°') +
         slider('brightness', 'Helligkeit', 0.7, 1.6, 0.02, pct) + check('bloom', 'Leuchteffekte (Bloom)') + check('grain', 'Filmkörnung') + `<label class="set"><span>Vollbild</span><button class="mini" data-a="fs">${document.fullscreenElement ? 'Beenden' : 'Aktivieren'}</button></label>`;
     } else if (tab === 'audio') {
       body = slider('masterVol', 'Gesamtlautstärke', 0, 1, 0.01, pct) + slider('musicVol', 'Musik', 0, 1, 0.01, pct) + slider('sfxVol', 'Soundeffekte', 0, 1, 0.01, pct) + slider('voiceVol', 'Stimmen', 0, 1, 0.01, pct);

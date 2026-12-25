@@ -12,7 +12,14 @@ export const GRID_UNIFORMS = {
   uAmbTex: { value: null },
   uAmbScale: { value: 2.9 },
   uOccTex: { value: null },
+  // Bodenspiegelung (mirror.js): x Höhe der Ebene, y Stärke, z gröbste Unschärfestufe, w Helligkeit
+  uMirTex: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMir: { value: new THREE.Vector4(0, 0, 4, 1) },
+  uTime: { value: 0 },
+  uRip: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) },   // Wellenringe: x, z, Startzeit, Stärke
 };
+let ripN = 0;
+// Wellenring auf dem Wasser (Schritte, Einschläge)
+export function ripple(x, z, amp = 1) { GRID_UNIFORMS.uRip.value[ripN++ % 8].set(x, z, GRID_UNIFORMS.uTime.value, amp); }
 
 const GLSL_FUNC = /* glsl */`
 uniform sampler2D uGridTex;
@@ -55,6 +62,40 @@ vec3 nwoReflect( vec3 posView, vec3 nrmView, vec3 viewDir, float rough ) {
   vec3 r = mat3( uCamWorld ) * reflect( - viewDir, nrmView );
   return nwoEnv( r, sqrt( rough ) * 6.0 ) * nwoAmbAt( pw.xz + r.xz * 1.6 ) * 0.42 * uEnvGain;
 }
+#if defined( NWO_WORLD ) || defined( NWO_WATER )
+uniform sampler2D uMirTex;
+uniform mat4 uMirM;
+uniform vec4 uMir;
+// Gespiegelte Szene statt des allgemeinen Umgebungsbilds, je rauer der Boden, desto verwaschener (senkrecht gestreckt)
+vec3 nwoMirror( vec3 rad, vec3 posView, vec3 nrmView, float rough ) {
+  if ( uMir.y <= 0.0 ) return rad;
+  vec3 pw = ( uCamWorld * vec4( posView, 1.0 ) ).xyz, nw = mat3( uCamWorld ) * nrmView;
+  float k = uMir.y * ( 1.0 - smoothstep( 0.4, 0.92, rough ) );
+  if ( abs( pw.y - uMir.x ) > 0.05 || nw.y < 0.6 || k < 0.01 ) return rad;
+  vec4 q = uMirM * vec4( pw, 1.0 ); vec2 uv = q.xy / q.w + nw.xz * vec2( 0.05, 0.09 );
+  float lod = sqrt( rough ) * uMir.z * 0.8, s = rough * 0.045;
+  vec3 m = textureLod( uMirTex, uv, lod ).rgb * 0.34;
+  m += ( textureLod( uMirTex, uv + vec2( s * 0.3, s ), lod ).rgb + textureLod( uMirTex, uv - vec2( s * 0.3, s ), lod ).rgb ) * 0.21;
+  m += ( textureLod( uMirTex, uv + vec2( - s * 0.4, s * 2.2 ), lod + 0.4 ).rgb + textureLod( uMirTex, uv - vec2( - s * 0.4, s * 2.2 ), lod + 0.4 ).rgb ) * 0.12;
+  return mix( rad, min( m, vec3( 9.0 ) ) * uMir.w, k );
+}
+#endif
+#ifdef NWO_WATER
+uniform float uTime;
+uniform vec4 uRip[ 8 ];
+float nwoWave( vec2 p ) { return texture2D( uMaskW, p * 0.19 + uTime * vec2( 0.011, 0.007 ) ).a * 0.6 + texture2D( uMaskW, p.yx * 0.43 - uTime * vec2( 0.017, 0.013 ) ).a * 0.4; }
+// Wasseroberfläche: langsam ziehende Kräuselung und Ringe um Schritte
+vec3 nwoWaterN( vec3 p ) {
+  vec2 e = vec2( 0.09, 0.0 ); float h = nwoWave( p.xz );
+  vec2 g = vec2( nwoWave( p.xz + e ) - h, nwoWave( p.xz + e.yx ) - h ) * 1.1;
+  for ( int i = 0; i < 8; i ++ ) {
+    vec4 r = uRip[ i ]; float a = uTime - r.z; if ( a > 3.5 || r.w <= 0.0 ) continue;
+    vec2 d = p.xz - r.xy; float l = length( d ) + 0.001, w = l - a * 1.15;
+    g += d / l * sin( w * 21.0 ) * exp( - w * w * 13.0 ) * exp( - a * 1.35 ) * r.w * 0.5;
+  }
+  return normalize( vec3( - g.x, 1.0, - g.y ) );
+}
+#endif
 #ifdef NWO_WORLD
 uniform float uDirt;
 // Schmutz, Laufspuren, Nässe – im Weltraum, damit sich nichts sichtbar wiederholt. vColor: r = Ecken-Verdunklung,
@@ -79,11 +120,12 @@ void nwoGrime( inout vec3 c ) {
   } else {
     bool ax = abs( n.x ) > 0.5; float u = ax ? p.z : p.x, q = ax ? p.x : p.z, hF = vColor.g, hC = vColor.b;
     float sel = texture2D( uMaskW, vec2( u * 0.052, q * 0.137 + 0.5 ) ).a;
-    float run = texture2D( uMaskW, vec2( u * 0.41, 1.0 - hC * 0.34 ) ).r * ( 1.0 - smoothstep( 1.5, 2.8, hC ) ) * smoothstep( 0.5, 0.78, sel );
+    float reach = 0.7 + 2.3 * texture2D( uMaskW, vec2( u * 0.19 + 0.13, q * 0.07 ) ).a;   // jede Laufspur endet woanders
+    float run = texture2D( uMaskW, vec2( u * 0.41, 1.0 - hC * 0.34 ) ).r * ( 1.0 - smoothstep( reach * 0.45, reach, hC ) ) * smoothstep( 0.54, 0.84, sel );
     float rise = texture2D( uMaskW, vec2( u * 0.5, hF * 0.6 ) ).b * ( 1.0 - smoothstep( 0.4, 1.5, hF ) );
     float cl = texture2D( uMaskW, vec2( u, p.y ) * 0.21 + q * 0.071 ).a;
     c *= mix( 1.0, 0.74 + 0.44 * cl, k );
-    c *= mix( vec3( 1.0 ), vec3( 0.33, 0.265, 0.18 ), clamp( run * 1.15, 0.0, 0.92 ) * k );
+    c *= mix( vec3( 1.0 ), vec3( 0.33, 0.265, 0.18 ), clamp( run * 1.05, 0.0, 0.85 ) * k );
     c *= mix( vec3( 1.0 ), vec3( 0.32, 0.285, 0.23 ), rise * 0.75 * k );
     nwoR = 1.0 - 0.4 * run * k;
     if ( hF < 1.6 ) c *= 1.0 - 0.6 * texture2D( uOccTex, ( p.xz + n.xz * 0.16 ) / uGridSize ).r * ( 1.0 - smoothstep( 0.5, 1.6, hF ) );
@@ -104,6 +146,9 @@ void nwoWearF( inout vec3 c ) {
   nwoR = 1.0 + ( m.b - 0.35 ) * 0.45 + d * 0.35;
 }
 #endif
+#endif
+#if defined( NWO_FACADE ) && !( defined( NWO_WATER ) && NWO_Q > 0 )
+uniform float uTime;
 #endif
 #ifdef NWO_PACKED
 uniform vec4 uPk;     // x Relief-Faktor, y/z Rauheit von/bis, w Reliefstärke
@@ -193,11 +238,20 @@ float roughnessFactor = roughness;
   roughnessFactor *= 1.0 + ( texture2D( uDetN, vMapUv * uDetS.xy ).b - uDetR.x ) * uDetR.z;
 #endif
 roughnessFactor = mix( clamp( roughnessFactor * nwoR, 0.045, 1.0 ), 0.06, nwoWet );`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef NWO_FACADE
+  { vec2 fw = floor( vEmissiveMapUv * vec2( 2.0, 4.0 ) ); vec3 fh = fract( sin( vec3( dot( fw, vec2( 12.9898, 78.233 ) ), dot( fw, vec2( 39.346, 11.135 ) ), dot( fw, vec2( 73.156, 52.235 ) ) ) ) * 43758.5453 );
+  vec3 fc = fh.y < 0.7 ? vec3( 1.0, 0.66, 0.34 ) : fh.y < 0.86 ? vec3( 1.0, 0.84, 0.62 ) : vec3( 0.42, 0.6, 1.0 ) * ( 0.62 + 0.38 * sin( uTime * 7.0 + fh.z * 40.0 ) * sin( uTime * 2.3 + fh.x * 60.0 ) );
+  totalEmissiveRadiance *= step( fh.x, NWO_FACADE ) * fc * ( 0.4 + 0.75 * fh.z ); }
+#endif`)
       .replace('#include <metalnessmap_fragment>', `
 float metalnessFactor = metalness;
 #ifdef NWO_METALT
   metalnessFactor *= texture2D( roughnessMap, vRoughnessMapUv ).a;
 #endif`)
+      // Entartete Dreiecke liefern Normalen der Länge 0; ohne diesen Schutz entstünden ungültige Bildpunkte
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+if ( ! ( dot( normal, normal ) > 0.5 ) ) { normal = vec3( 0.0, 0.0, 1.0 ); nonPerturbedNormal = normal; }`)
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(MAP_N, `
 #ifdef NWO_PACKED
   vec3 mapN = vec3( ( texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0 ) * uPk.x * uPk.w, 1.0 );
@@ -208,7 +262,11 @@ float metalnessFactor = metalness;
 #ifdef NWO_DETAIL
   mapN.xy += ( texture2D( uDetN, vMapUv * uDetS.xy ).xy * 2.0 - 1.0 ) * uDetS.w;
 #endif
-`) + '\nnormal = normalize( mix( normal, nonPerturbedNormal, nwoWet * 0.93 ) );')
+`) + `
+normal = normalize( mix( normal, nonPerturbedNormal, nwoWet * 0.93 ) );
+#if defined( NWO_WATER ) && NWO_Q > 0
+normal = normalize( ( viewMatrix * vec4( nwoWaterN( ( uCamWorld * vec4( - vViewPosition, 1.0 ) ).xyz ), 0.0 ) ).xyz );
+#endif`)
       .replace(
         '#include <lights_fragment_begin>',
         THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -222,6 +280,9 @@ float metalnessFactor = metalness;
 #endif
 #if defined( RE_IndirectSpecular ) && NWO_Q > 0
   radiance += nwoReflect( geometryPosition, geometryNormal, geometryViewDir, material.roughness );
+  #if defined( NWO_WORLD ) || defined( NWO_WATER )
+  radiance = nwoMirror( radiance, geometryPosition, geometryNormal, material.roughness );
+  #endif
 #endif
 #include <lights_fragment_end>`);
   };
@@ -249,6 +310,13 @@ function texMat(kind, topts, params = {}, repeat = [1, 1], extra = null, defs = 
   }
   return m;
 }
+// Wasser: dunkel, glatt, spiegelt den Raum, mit Kräuselung und Schrittringen
+export function waterMat(color) {
+  const m = std({ color, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.88, depthWrite: false }, null, { NWO_WATER: '' });
+  m.name = 'water';
+  m.emissive = new THREE.Color(color); m.emissiveIntensity = SURF_Q ? 0.16 : 0.45;   // bleibt auch im Dunkeln als Wasser lesbar
+  return m;
+}
 // Material eines 3D-Modells: Farbe, gepacktes Relief (x, y, Rauheit, Metall) und die gemeinsame Raumbeleuchtung
 export function modelMaterial(tex, d, o = {}) {
   const m = std({ map: tex.c, normalMap: tex.n, roughnessMap: tex.n, color: o.tint ?? 0xffffff, roughness: o.rough ?? 1, metalness: d.mt === 't' ? 1 : d.mt, ...(d.al ? { alphaTest: 0.42, side: THREE.DoubleSide } : {}) },
@@ -261,7 +329,7 @@ const wear = (d = 1, k = 0.6) => ({ uWear: { value: new THREE.Vector2(d, k) } })
 // Oberflächen, die ganz aus einem Foto bestehen: [Foto, Zielfarbe (Mittel) oder null, Rauheit-Faktor, Reliefstärke, Schmutz, Meter je Kachel]
 const FULL = {
   h_floor: ['vinyl', '#7f8a82', 0.6, 0.55, 0.9], h_floor2: ['vinyl', '#8c8375', 0.6, 0.55, 0.9],
-  h_tile_floor: ['tilefloor', '#8d9390', 0.62, 0.9, 0.9, 1.5], l_floor: ['vinyl', '#a3aab0', 0.36, 0.35, 0.5, 2.6],
+  h_tile_floor: ['tilefloor', '#8d9390', 0.62, 0.9, 0.9, 1.5, 1.7], l_floor: ['vinyl', '#a3aab0', 0.36, 0.35, 0.5, 2.6],
   h_tile_wall: ['tilewhite', '#c9d1cd', 3.2, 0.9, 0.85], h_ceil: ['ceiling', '#aeada2', 1.1, 1, 0.8], l_ceil: ['ceiling', '#bfc4c8', 1, 1, 0.35],
   concrete: ['conc', '#83817a', 1, 1, 0.9], concrete_wall: ['concform', '#8a8880', 1, 0.55, 1], concrete_floor: ['concfloor', '#73716b', 1.05, 1, 1], concrete_dark: ['concrust', '#55534e', 1, 0.8, 0.8],
   s_wall_tile: ['metro', '#b29a62', 0.9, 0.6, 1], s_wall_tile2: ['metro', '#6b8d97', 0.9, 0.6, 1], s_floor: ['tiledirty', '#6a675f', 0.95, 1, 0.8, 2.4],
@@ -288,7 +356,7 @@ function photoMat(name) {
   const m = f[5] || i.m;
   UV_SCALE[name] = [m, m * i.a];
   return std({ map: ph.c, normalMap: ph.n, roughnessMap: ph.n, color, roughness: f[2], metalness: name === 'metal_rust' ? 0.35 : 0 },
-    { uPk: { value: new THREE.Vector4(i.n, i.rr[0], i.rr[1], f[3]) }, uDirt: { value: f[4] } }, { NWO_PACKED: '' });
+    { uPk: { value: new THREE.Vector4(i.n * (f[6] || 1), i.rr[0], i.rr[1], f[3]) }, uDirt: { value: f[4] } }, { NWO_PACKED: '' });
 }
 function detailOf(name) {
   const d = DETAIL[name]; if (!d) return null;
@@ -296,6 +364,12 @@ function detailOf(name) {
   const su = UV_SCALE[name] || [2, 2], sv = V_FULL[name] || su[1], k = 1;
   return [{ uDetC: { value: ph.c }, uDetN: { value: ph.n }, uDetM: { value: new THREE.Vector3(k / i.c[0], k / i.c[1], k / i.c[2]) }, uDetS: { value: new THREE.Vector4(su[0] / i.m, sv / (i.m * i.a), d[1], i.n * d[2]) },
     uDetR: { value: new THREE.Vector3((i.r - i.rr[0]) / (i.rr[1] - i.rr[0]), 0, d[4]) }, uDirt: { value: d[3] } }, { NWO_DETAIL: '' }];
+}
+
+// Stoffrelief für Figuren: w, h = Größe der Fläche in Metern, die eine UV-Einheit abdeckt
+export function clothDetail(w = 0.9, h = 0.6, relief = 1.1) {
+  const ph = getPhoto('linen'), i = photoInfo('linen'); if (!ph) return [];
+  return [{ uDetC: { value: ph.c }, uDetN: { value: ph.n }, uDetM: { value: new THREE.Vector3(1, 1, 1) }, uDetS: { value: new THREE.Vector4(w / i.m, h / (i.m * i.a), 0, i.n * relief) }, uDetR: { value: new THREE.Vector3((i.r - i.rr[0]) / (i.rr[1] - i.rr[0]), 0, 0.2) }, uDirt: { value: 0 } }, { NWO_DETAIL: '' }];
 }
 
 // Definitionen: uvScale = Meter pro Texturwiederholung [u, v]; vFull = Textur deckt volle Wandhöhe ab
@@ -330,9 +404,9 @@ export const MATERIAL_DEFS = {
   // Stadt
   asphalt: () => texMat('asphalt', { wet: true }),
   pavement: () => texMat('tiles', { count: 8, color: '#7d7a74', grout: '#4a4844', rough: 0.55, dirt: true }),
-  facade1: () => texMat('facade', { color: '#8f877a', lit: 0.12 }, { emissiveOn: true, emissiveIntensity: 1.4 }),
-  facade2: () => texMat('facade', { color: '#6f7377', lit: 0.08 }, { emissiveOn: true, emissiveIntensity: 1.4 }),
-  facade3: () => texMat('facade', { color: '#9a8064', lit: 0.18, shop: true }, { emissiveOn: true, emissiveIntensity: 1.4 }),
+  facade1: () => texMat('facade', { color: '#8f877a'  }, { emissiveOn: true, emissiveIntensity: 1.5 }, [1, 1], null, { NWO_FACADE: '0.12' }),
+  facade2: () => texMat('facade', { color: '#6f7377'  }, { emissiveOn: true, emissiveIntensity: 1.5 }, [1, 1], null, { NWO_FACADE: '0.08' }),
+  facade3: () => texMat('facade', { color: '#9a8064', shop: true  }, { emissiveOn: true, emissiveIntensity: 1.5 }, [1, 1], null, { NWO_FACADE: '0.18' }),
   // Hochhaus
   stair_wall: () => texMat('wallPaint', { color: '#cfc7b0', dado: 'rgba(116,98,62,0.92)', base: '#4a3d28', scuffs: 22, stains: 8 }),
   terrazzo: () => texMat('terrazzo', {}),

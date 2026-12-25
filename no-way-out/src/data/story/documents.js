@@ -84,9 +84,20 @@ Freigabe: Dr. H. Arendt (Projektleitung)`,
 Mi 12.11.
 Strom im OP-Trakt weg. Notstrom nur noch hier im Büro.
 Bergmann ist gebissen worden. Er sagt, es geht ihm gut.
+Munition und Verbandszeug sind jetzt im **Tresor**. Neuer Code: Rolfs Jubiläum, Tag und Monat. Wer es vergessen hat: Die Karte liegt noch in der Umkleide.
 
 Do 13.11.
 Bergmann sagt nichts mehr.`,
+  },
+  c1_karte: {
+    title: 'Glückwunschkarte', where: 'Umkleide', kind: 'note',
+    body: `Lieber Rolf,
+
+dreißig Jahre Nachtdienst, und du hast noch nie verschlafen. Wir glauben ja, du schläfst mit offenen Augen.
+
+Alles Gute zum Jubiläum am **17. September** wünscht dir die ganze Station 3.
+
+(Der Kuchen ist im Ruheraum. Bergmann, Finger weg.)`,
   },
   c1_notstrom: {
     title: 'Bedienanleitung Netzersatzanlage NEA-2', where: 'Technikraum', kind: 'file',
@@ -130,7 +141,20 @@ Leichenschau entfällt. Totenschein wird **vorab** ausgestellt (Unterschrift Pro
 > Notiz Dr. Wiese, 12.11.:
 Seit Dienstag setzt bei den Toten aus der Notaufnahme keine Totenstarre ein. Ich habe die Kühlfächer verriegelt. Ich höre sie. Ich gehe nicht mehr runter.
 
-Wer schreibt Totenscheine für Menschen, die nie bei uns angekommen sind?`,
+Wer schreibt Totenscheine für Menschen, die nie bei uns angekommen sind?
+
+PS: **BtM-Tresor** (hier im Büro): Code geändert auf die Sterbezeit von **Fach 9**, vier Ziffern. Der Fußzettel liegt auf dem mittleren Tisch.`,
+  },
+  c1b_fach9: {
+    title: 'Fußzettel – Fach 9', where: 'Pathologie · mittlerer Tisch', kind: 'file',
+    body: `| Name | Y., Elif
+| Verfahren | Halden / Proband 009
+| Todestag | 11.11.
+| Todeszeit | **03:26 Uhr**
+| Fach | 9
+
+> Mit Bleistift darunter:
+Der Zettel kam am Montag. Am 10.11., nachmittags. Die Uhrzeit stand da schon drauf.`,
   },
   c1b_kurier: {
     title: 'Auftrag – NEXARA Sicherheit', where: 'Tasche des Kuriers', kind: 'email',
@@ -178,6 +202,28 @@ Mutation **EVE-2**: Übertragung durch Speichel und Blut nachgewiesen (Pflegekra
 # Maßnahmen
 Verlegung aller Überschriebenen nach **Sektion C**. Angehörige: Todesfall melden, Urnenbeisetzung über Partnerinstitut.
 Keine Meldung an das Paul-Ehrlich-Institut. Fortsetzung mit Phase II.`,
+  },
+  c2_zettel: {
+    title: 'Haftzettel unter der Lampe', where: 'Büro Dr. Arendt', kind: 'note',
+    body: `Konrad,
+
+falls du an den **Tresor** musst: Es ist das Gründungsjahr. Das echte. Nicht das, was wir am Empfang auf das Schild geschrieben haben.
+
+Du findest es in der Festschrift, die wir nie verteilt haben. Sie liegt im Lager gegenüber.
+
+H.`,
+  },
+  c2_festschrift: {
+    title: 'Festschrift (nicht ausgeliefert)', where: 'Lager · U3', kind: 'file',
+    body: `# Fünfzig Jahre Halden-Institut
+
+**1974** – Gründung als „Außenstelle Halden“ des Zivilschutzes. Drei Ebenen unter dem Klinikum, offiziell ein Vorratslager.
+**1979** – Erste Schlafversuche mit Freiwilligen. Die Akten dazu sind nicht mehr vorhanden.
+**1991** – Übernahme durch NEXARA. Neues Schild, neuer Name, gleiche Türen.
+**2019** – Projekt EVE.
+
+> Handschriftlich auf dem Umschlag:
+Nicht verteilen. Uns gibt es seit 1991. Mehr muss niemand wissen. – K. B.`,
   },
   c2_memo: {
     title: 'Aktennotiz Dr. Arendt', where: 'Büro Dr. Arendt', kind: 'email',
@@ -384,6 +430,86 @@ Der Verbindungsgang zur U-Bahn-Station „Klinikum“ (Ebene −2, Süd) ist **n
 
 Ihr Parkhausteam`,
   },
+  // ---------------- Kapitel 3, Teil 2: Hochhaus Nordring ----------------
+  c3b_mieter: {
+    title: 'Mietertafel', where: 'Nordring 12 · am Aufzug', kind: 'file',
+    body: `# Nordring 12
+
+**11** – Kowalski (Hausmeister) · Seidel
+**10** – Winter · Arslan
+**9** – Lehmann · Costa
+**8** – Kaminski · Roth
+**7** – Özdemir · Lang
+**6** – Fischer · Omar
+**5** – Santos · Krüger
+**4** – Brandt · Hoang
+**3** – Yıldız · Becker
+**2** – Weiss · Petrov
+**1** – Schulte · Novak
+
+> Mit Filzstift daneben: „AUFZUG NUR FÜR DAS DACH! Treppenhaus ist zu. Es sind schon zu viele drin.“`,
+  },
+  c3b_brandt: {
+    title: 'Zettel am Kühlschrank', where: '4. Stock · Wohnung Brandt', kind: 'note',
+    body: `Lieber Papa,
+
+Mama sagt wir können nicht mehr warten. Wir fliegen mit einem echten Hubschrauber vom Dach. Ich durfte nur eine Sache mitnehmen. Ich habe Herrn Brumm dagelassen, damit du nicht allein bist.
+
+Frau Fischer von nebenan war krank und hat ganz laut an die Wand gehauen. Dann war ein Loch drin. Mama hat das Regal davor geschoben, aber es hält nicht.
+
+Geh nicht zu Frau Fischer!!!
+
+Im Schrank sind noch Nudeln.
+
+Deine Lina (8)`,
+  },
+  c4b_cafe: {
+    title: 'Zettel an der Theke', where: 'Café Linde · Linden-Passage', kind: 'note',
+    body: `Mert,
+
+Wechselgeld ist im **Tresor** hinten links. Onkel Cem hat seine Sachen vom Schießstand auch reingelegt. Frag nicht.
+
+Den Code vergisst du sowieso, also: Preis vom großen Frühstück, vier Ziffern, kein Komma. Steht auf der Tafel hinter dir.
+
+Und mach die Tür zu, wenn du gehst. Seit gestern laufen da komische Leute rum.`,
+  },
+  c3b_tresor: {
+    title: 'Notiz auf dem Couchtisch', where: '4. Stock · Wohnung Hoang', kind: 'note',
+    body: `Linh,
+
+ich habe den Code vom Tresor geändert, weil du ihn auf den Kalender geschrieben hast. Ab jetzt nimmst du unseren Hochzeitstag. Erst der Tag, dann der Monat.
+
+Wenn du den vergessen hast, schau über das Bett und schäm dich.
+
+Die Patronen vom Schützenverein liegen auch drin. Kowalski hat gesagt, wir sollen sie behalten. Nur für den Fall.
+
+Minh`,
+  },
+  c3b_zettel: {
+    title: 'Zettel aus dem Umschlag', where: '11. Stock · Kowalski', kind: 'note',
+    body: `Für den, der nach dem Schlüssel fragt.
+
+Gib ihn ihm. Stell keine Fragen.
+
+**Nach vorne. Immer nur nach vorne.**
+
+> Keine Unterschrift. Der Umschlag wurde am Montag eingeworfen – drei Tage, bevor jemand nach dem Schlüssel gefragt hat.`,
+  },
+  c3b_liste: {
+    title: 'Passagierliste Nordring', where: 'Dach · Nordring 12', kind: 'log',
+    body: `# Luftbrücke Varnheim – Aufnahmepunkt Nordring 12
+
+01:10 – Flug 1: Brandt, Katrin (39) – an Bord. **Brandt, Lina (8) – an Bord.**
+02:05 – Flug 2: Özdemir (4 Personen) – an Bord.
+02:50 – Flug 3: Weiss (2 Personen) – an Bord.
+03:40 – Flug 4: Lehmann (3 Personen) – an Bord.
+05:20 – **Letzter Flug.** Danach keine Aufnahme mehr.
+
+Vor jedem Einstieg: Bisskontrolle und **Gesichtsabgleich mit der Suchliste NEXARA**.
+
+> Handschriftlich: „Bei Flug 4 hat einer gehustet. Der Pilot wollte weiter. Ich habe es gemeldet. Es hat keinen interessiert.“`,
+  },
+
   // ---------------- Kapitel 4 ----------------
   c4_stoerung: {
     title: 'Störungsmeldung Stadtwerke', where: 'Betriebsraum · Station Klinikum', kind: 'log',
