@@ -1,0 +1,10 @@
+// Installer in Teile zerlegen, für Ablagen mit Größengrenze: node tools/teile.mjs [höchstens so viele MB je Teil, sonst 6.7]   (vorher: node tools/windows.mjs)
+// Ergebnis: tools/out/windows/geteilt mit kleinem Setup, Anleitung und dem Ordner „Daten“. Das Setup prüft die Teile, setzt sie zusammen und startet den Installer.
+import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), win = path.join(root, 'windows'), out = path.join(root, 'tools/out/windows'), ziel = path.join(out, 'geteilt');
+const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, b = fs.readFileSync(path.join(out, 'NO-WAY-OUT-Setup.exe')), teile = Math.ceil(b.length / ((+process.argv[2] || 6.7) * 1e6)), je = Math.ceil(b.length / teile);
+fs.rmSync(ziel, { recursive: true, force: true }); fs.mkdirSync(path.join(ziel, 'Daten'), { recursive: true }); fs.copyFileSync(path.join(win, 'symbol.ico'), path.join(out, 'symbol.ico'));
+for (let i = 0; i < teile; i++) fs.writeFileSync(path.join(ziel, 'Daten', `Teil-${String(i + 1).padStart(2, '0')}.bin`), b.subarray(i * je, (i + 1) * je));
+fs.writeFileSync(path.join(ziel, 'Anleitung.txt'), '\ufeff' + fs.readFileSync(path.join(win, 'anleitung.txt'), 'utf8').replace(/\r?\n/g, '\r\n'));
+execFileSync('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `-DAUS=${path.join(ziel, 'NO-WAY-OUT-Setup.exe')}`, `-DBAU=${out}`, `-DVERSION=${VERSION}`, `-DTEILE=${teile}`, `-DBYTES=${b.length}`, `-DKILO=${Math.ceil(b.length / 1024)}`, `-DPRUEFSUMME=${zlib.crc32(b) | 0}`, path.join(win, 'teile.nsi')], { stdio: 'inherit' });
+(function liste(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) liste(p); else { const c = fs.readFileSync(p); console.log(crypto.createHash('sha256').update(c).digest('hex'), String(c.length).padStart(8), path.relative(ziel, p)); } } })(ziel);

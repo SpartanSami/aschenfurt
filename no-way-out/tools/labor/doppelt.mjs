@@ -1,0 +1,17 @@
+// Wird etwas mehrfach gezeichnet? Zerlegt ein Bild in seine Durchgänge: node tools/labor/doppelt.mjs <kapitel> <qualität> <x> <z> <blick>
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), [ch = 'ch5', q = 'medium', x, z, yaw = '0'] = process.argv.slice(2), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const srv = http.createServer((a, r) => { const p = path.join(root, decodeURIComponent(a.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }); await new Promise((r) => srv.listen(0, r));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 192, height: 108 } });
+await pg.addInitScript((s) => { localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: s, v2: true })); window.requestAnimationFrame = () => 0; }, q);
+await pg.goto(`http://localhost:${srv.address().port}/index.html?debug`); await pg.waitForFunction(() => window.NWO, null, { polling: 100 });
+console.log(JSON.stringify(await pg.evaluate(async ([c, p]) => {
+  const g = window.NWO, R = g.renderer.r; g.noAutoPause = true; g.godMode = true; await g.newGame('normal'); await g.loadChapter(c, 'start', null); g.story.fire = () => {}; if (p[0] !== null) g.player.spawn(...p); g.fx.fade = 0; g.simulate(0.4); g.render(0);
+  const o1 = R.render.bind(R), o2 = R.renderBufferDirect.bind(R), pas = [], per = new Map(); let cur = null;
+  R.render = (s, cam) => { const old = cur; cur = { szene: s.name || s.type + (s === g.scene ? ' WELT' : s === g.hands.scene ? ' HAND' : ''), ziel: R.getRenderTarget() ? R.getRenderTarget().width + 'x' + R.getRenderTarget().height : 'Bild', n: 0, t: 0, schatten: 0 }; pas.push(cur); o1(s, cam); cur = old; };
+  R.renderBufferDirect = (cam, s, geo, mat, obj, grp) => { const sh = mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial, k = obj.id + (sh ? 's' : 'm') + (grp ? grp.start : ''); per.set(k, (per.get(k) || 0) + 1); if (cur) { if (sh) cur.schatten++; else cur.n++; cur.t += (geo.index ? geo.index.count : geo.attributes.position.count) / 3; } const r0 = R.info.render.calls; o2(cam, s, geo, mat, obj, grp); if (cur) cur.gl = (cur.gl || 0) + R.info.render.calls - r0; };
+  R.info.autoReset = false; R.info.reset(); g.render(0); const calls = R.info.render.calls, tri = R.info.render.triangles, multi = {}; for (const v of per.values()) multi[v] = (multi[v] || 0) + 1;
+  const li = []; g.scene.traverse((o) => { if (o.isLight && o.castShadow && o.visible) li.push([o.type, o.intensity, o.shadow.mapSize.x, o.shadow.autoUpdate]); });
+  return { calls, tri, pas: pas.map((k) => ({ ...k, t: Math.round(k.t / 1000) })), multi, lichterMitSchatten: li };
+}, [ch, [x === undefined ? null : +x, +z, +yaw]]), null, 1)); await b.close(); srv.close();
