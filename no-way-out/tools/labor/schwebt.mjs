@@ -1,12 +1,12 @@
 // Liegt jedes Fundstück wirklich auf etwas? Findet Schwebendes, Eingesunkenes und Überstehendes in allen Abschnitten.
-// node tools/labor/schwebt.mjs [kapitel,…]   (Abstand zur nächsten Fläche unter 25 Punkten der Grundfläche, gemessen an den sichtbaren Dreiecken; Aushänge an der Wand zählen nicht)
+// node tools/labor/schwebt.mjs [kapitel,…|alle] [qualität]   (Abstand zur nächsten Fläche unter 25 Punkten der Grundfläche, gemessen an den sichtbaren Dreiecken; Aushänge an der Wand zählen nicht)
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), list = (process.argv[2] || 'ch1,ch1b,ch2,ch2b,ch2c,ch3,ch3b,ch4,ch4b,ch5').split(',');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), list = (process.argv[2] && process.argv[2] !== 'alle' ? process.argv[2] : 'ch1,ch1b,ch2,ch2b,ch2c,ch3,ch3b,ch4,ch4b,ch5').split(',');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 const srv = http.createServer((a, r) => { const p = path.join(root, decodeURIComponent(a.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }); await new Promise((r) => srv.listen(0, r));
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 320, height: 180 } }); let bad = 0; pg.on('pageerror', (e) => console.log('FEHLER', e.message));
-await pg.addInitScript(() => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: 'medium', v2: true })));
+await pg.addInitScript((q) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q, v2: true })), process.argv[3] || 'medium');
 await pg.goto(`http://localhost:${srv.address().port}/index.html?debug`); await pg.waitForFunction(() => window.NWO);
 for (const ch of list) {
   await pg.evaluate((c) => { const g = window.NWO; g.noAutoPause = true; g.godMode = true; g.startChapter(c); }, ch); await pg.waitForFunction((c) => window.NWO.mode === 'play' && window.NWO.chapter.id === c, ch, { timeout: 120000 });
