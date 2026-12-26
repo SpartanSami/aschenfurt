@@ -10,6 +10,9 @@ Automatisch erzeugt mit `node tools/credits.mjs`. Alles, was hier nicht steht (F
 | Einzelne Oberflächen und Schmutzmasken | [ambientCG](https://ambientcg.com/) | CC0 | keine |
 | 148 Geräusche und Musikstücke, 180 Sprachaufnahmen | [ElevenLabs](https://elevenlabs.io) (Gratis-Konto) | Nutzungsbedingungen des Gratis-Kontos | **nur nichtkommerziell**, bei Veröffentlichung „elevenlabs.io“ im Titel nennen ([Hilfeseite](https://help.elevenlabs.io/hc/en-us/articles/13313564601361)) |
 | 3D-Engine | [three.js](https://threejs.org) | MIT | Lizenzhinweis bleibt im Code |
+| Windows-Programm: Hülle mit eingebautem Browser | [Electron 45.8.2](https://github.com/electron/electron/releases/tag/v45.8.2), darin Chromium, Node.js und FFmpeg (26.12.2026) | MIT, Chromium-Teile unter eigenen freien Lizenzen | Lizenztexte liegen dem Programm bei (Ordner `LIZENZEN`) |
+| Windows-Installer | [NSIS 3.09](https://nsis.sourceforge.io) | zlib | keine |
+| Programmsymbol und Bild im Installer (`windows/`) | eigene Bilder aus dem Spiel, 26.12.2026 | – | keine |
 
 Für einen Verkauf des Spiels bräuchte es ein bezahltes ElevenLabs-Konto oder andere Töne; Texturen und Modelle dürfen auch verkauft werden.
 

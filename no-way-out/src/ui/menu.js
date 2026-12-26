@@ -282,8 +282,9 @@ export class Menu {
   }
 
   showQuit() {
-    const el = h(`<div class="panel"><h2>Spiel verlassen</h2><p>Dein Fortschritt ist gespeichert. Du kannst dieses Fenster bzw. diesen Tab jetzt schließen.</p><div class="row"><button data-a="back">Zurück</button><button data-a="close">Fenster schließen</button></div></div>`);
-    el.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'back') this.showMain(); if (a === 'close') { window.close(); } });
+    const app = window.NWO_APP;   // nur in der Windows-Fassung (windows/preload.cjs): dort beendet der Knopf das Programm
+    const el = h(`<div class="panel"><h2>Spiel verlassen</h2><p>Dein Fortschritt ist gespeichert.${app ? '' : ' Du kannst dieses Fenster bzw. diesen Tab jetzt schließen.'}</p><div class="row"><button data-a="back">Zurück</button><button data-a="close"${app ? ' class="primary"' : ''}>${app ? 'Spiel beenden' : 'Fenster schließen'}</button></div></div>`);
+    el.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'back') this.showMain(); if (a === 'close') { if (app) app.ende(); else window.close(); } });
     this._set(el);
   }
 
@@ -309,7 +310,7 @@ export class Menu {
         <div class="binds">${Object.keys(PAD_ACTIONS).map((a) => `<div class="bind"><span>${PAD_ACTIONS[a]}</span><button data-pad="${a}">${padGlyph(s.pad[a])}</button></div>`).join('')}</div>`;
     } else if (tab === 'gfx') {
       body = select('quality', 'Grafikqualität', [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra (schnelle Grafikkarte)']]) + slider('renderScale', 'Auflösung (Renderskalierung)', 0.5, 1, 0.05, pct) + check('autoRes', 'Auflösung automatisch anpassen (flüssiger)') + slider('fov', 'Sichtfeld', 60, 95, 1, (v) => v + '°') +
-        slider('brightness', 'Helligkeit', 0.7, 1.6, 0.02, pct) + check('bloom', 'Leuchteffekte (Bloom)') + check('grain', 'Filmkörnung') + `<label class="set"><span>Vollbild</span><button class="mini" data-a="fs">${document.fullscreenElement ? 'Beenden' : 'Aktivieren'}</button></label>`;
+        slider('brightness', 'Helligkeit', 0.7, 1.6, 0.02, pct) + check('bloom', 'Leuchteffekte (Bloom)') + check('grain', 'Filmkörnung') + `<label class="set"><span>Vollbild</span><button class="mini" data-a="fs">${(window.NWO_APP ? window.NWO_APP.istVollbild() : document.fullscreenElement) ? 'Beenden' : 'Aktivieren'}</button></label>`;
     } else if (tab === 'audio') {
       body = slider('masterVol', 'Gesamtlautstärke', 0, 1, 0.01, pct) + slider('musicVol', 'Musik', 0, 1, 0.01, pct) + slider('sfxVol', 'Soundeffekte', 0, 1, 0.01, pct) + slider('voiceVol', 'Stimmen', 0, 1, 0.01, pct);
     } else {
@@ -355,7 +356,7 @@ export class Menu {
       if (a === 'back') back();
       if (a === 'resetpad') { s.pad = { ...DEFAULT_PAD }; g.applySettings(); this.showSettings(back); }
       if (a === 'resetkeys') { s.bindings = JSON.parse(JSON.stringify(DEFAULT_BINDINGS)); g.applySettings(); this.showSettings(back); }
-      if (a === 'fs') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); setTimeout(() => this.showSettings(back), 300); }
+      if (a === 'fs') { if (window.NWO_APP) window.NWO_APP.vollbild(); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); setTimeout(() => this.showSettings(back), 300); }
     });
     this._set(el, this.game.mode === 'menu' ? 'main' : 'overlay');
   }

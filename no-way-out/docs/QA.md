@@ -92,7 +92,22 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 | Ausgelieferte Einzeldatei `NoWayOut.html` (28,5 MB) | ✅ direkt als Datei geöffnet: Titelbild, Kapitelauswahl, Kapitelstart und Rückkehr ins Menü, dazu der komplette Handy-Test. Keine Fehlermeldungen. |
 | Web-Fassung für den Spiel-Link (`tools/web.mjs`, `tools/labor/webtest.mjs`) | ✅ im abgeschotteten Rahmen mit strengen Ladeverboten: Fortschrittsbalken, Start, Kapitel 1, Oberflächen und Stimmen da, Controller-Abfrage erlaubt. Keine Fehlermeldungen. |
 
+## Runde „Windows-Programm“ (26.12.2026)
+
+Getestet unter Linux und mit der echten Windows-Fassung in Wine 9.0, einem Nachbau von Windows. **Nicht auf einem echten Windows-PC getestet.** Wine 9.0 fehlen einige Funktionen von Windows 10 und 11. In der Testkopie sind deshalb vier Aufrufe umgelenkt, der ausgelieferte Installer enthält das Original.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Installer mit allen Seiten, Update über eine alte Installation, still (`/S`) | ✅ Alle 29 Dateien identisch mit dem Original, Verknüpfungen auf Desktop und im Startmenü, Eintrag in den Windows-Apps |
+| Deinstallation | ✅ Programm, Verknüpfungen und Eintrag weg. Spielstände bleiben auf Wunsch, eine fremde Datei im Ordner wird nicht angerührt |
+| Geteilte Fassung: als ZIP entpackt, Teile lose neben dem Setup, still | ✅ Installation vollständig, keine Reste im Temp-Ordner. Fehlt ein Teil oder ist einer beschädigt, kommt eine verständliche Anleitung statt einer Installation |
+| Fenster (`tools/labor/fenstertest.mjs fenster`), Linux und Wine | ✅ je 15 Punkte: Vollbild ab Start, Ton ohne Klick, Titelbild, F11, Alt+Eingabe, Einstellung, Internet und fremde Dateien gesperrt, kein doppelter Start, „Spiel beenden“, Fenster wird gemerkt |
+| Spielen (`fenstertest.mjs spiel`), Linux und Wine | ✅ neues Spiel, Strg+W/F5/Strg+R ohne Wirkung, Beenden, Neustart, Spielstand da, Fortsetzen |
+| Verbindungen nach außen (Netzwerk-Protokoll) | ✅ keine. Der einzige Versuch (Wörterbuch von Google) endet am eigenen Rechner |
+| Menüs ohne ungewollte Bildlaufleisten (`tools/labor/balken.mjs`) | ✅ 1920×1080, 1536×864, 1366×768, 1280×720, 800×450 |
+
 ## Behobene Fehler (Auswahl)
+- **Flackernde graue Bildlaufleisten im Hauptmenü am PC:** Das bewegte Filmkorn ragte in jedem Bild anders über den Rand hinaus. In den automatischen Tests waren die Leisten unsichtbar, aufgefallen ist es erst im Windows-Programm. Das Korn liegt jetzt fest über dem Fenster, und Bildlaufleisten sind überall schmal und dunkel.
 - **Fundstücke schwebten neben oder über den Möbeln**, sogar die Glock ganz am Anfang. Die neuen Möbelmodelle haben andere Maße als die alten, die Höhenangaben der Gegenstände passten nicht mehr. Aufgefallen ist es auf einem Testbild, danach fand ein eigenes Prüfwerkzeug rund 40 Fälle in allen Abschnitten. Das Spiel legt Gegenstände jetzt beim Laden selbst auf die nächste freie, gut sichtbare Fläche; Aushänge hängen an der Wand.
 - **Helles Quadrat auf nassem Boden:** Das zurückgeworfene Licht der Taschenlampe setzte einen Glanzpunkt, und der Weichzeichner für das Leuchten gab sehr hellen Punkten einen eckigen Hof. Das Rückprall-Licht hellt jetzt nur noch auf, und alle Lampen und Spiegelungen haben runde, weiche Höfe.
 - **Sackgasse im Hochhaus für Kenner:** Wer den Dachcode schon wusste, konnte Kowalski überspringen und stand am Ende ohne Torschlüssel vor dem Kellertor. Das Tastenfeld verweist jetzt zuerst auf den Hausmeister. Der Autopilot meldet seitdem auch, wenn ein Abschnitt nicht wirklich zu Ende gespielt wurde.
@@ -174,3 +189,4 @@ Der Autopilot braucht für die gesamte Kampagne **rund 44 Minuten reine Spielzei
 - Klang und Musik wurden technisch geprüft (Laden, Abspielen), aber nicht angehört.
 - Der Xbox-Controller wurde nur simuliert (Standard-Belegung der Gamepad-Schnittstelle), nicht mit echter Hardware getestet.
 - Handy und Tablet wurden nur im Browser nachgestellt.
+- Das Windows-Programm lief unter Linux und in Wine, nicht auf einem echten Windows-PC. Die Warnung von Windows vor unsignierten Programmen und Virenscanner ließen sich deshalb nicht prüfen.

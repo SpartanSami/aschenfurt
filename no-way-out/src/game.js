@@ -170,6 +170,7 @@ export class Game {
     this.menu.showMain();
     const first = () => { this.audio.init(); window.removeEventListener('pointerdown', first); window.removeEventListener('keydown', first); };
     window.addEventListener('pointerdown', first); window.addEventListener('keydown', first);
+    if (window.NWO_APP) first();   // Windows-Fassung: der Ton darf sofort starten, ein Browser erlaubt ihn erst nach dem ersten Klick
   }
 
   // ---------------- Einstellungen ----------------

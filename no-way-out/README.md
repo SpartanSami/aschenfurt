@@ -10,6 +10,7 @@ Sami erwacht ohne Erinnerung in einem Krankenhaus. In seiner Akte steht kein Nam
 
 | Variante | So geht's |
 |---|---|
+| **Windows-Programm** | `NO-WAY-OUT-Setup.exe` starten und dem Installer folgen (Windows 10 oder 11, 64 Bit, ohne Administratorrechte). Startet im Vollbild, F11 oder Alt+Eingabe wechselt zum Fenster. Spielstände liegen in `%APPDATA%\NO WAY OUT`. Gebaut wird der Installer mit `node tools/windows.mjs`; `node tools/teile.mjs` zerlegt ihn für Ablagen mit Größengrenze. |
 | **Einzeldatei** | `NoWayOut.html` per Doppelklick öffnen. Alles ist enthalten, inklusive Sprachaufnahmen, und läuft offline. |
 | **Projektordner** | `index.html` öffnen (lädt `dist/game.js`). Über einen lokalen Webserver (`npx http-server .`) werden die Sprachaufnahmen aus `assets/audio/` geladen. |
 | **Online** | `node tools/web.mjs` legt in `tools/out/web` eine Fassung für Webseiten ab. Sie zeigt beim Laden einen Fortschrittsbalken. Oder den ganzen Ordner über GitHub Pages veröffentlichen und `…/no-way-out/` aufrufen. |

@@ -18,6 +18,9 @@ no-way-out/
 ├─ index.html, style.css      Einstieg + Oberfläche
 ├─ NoWayOut.html              Einzeldatei-Version (Build)
 ├─ tools/web.mjs              Fassung für Webseiten: Spiel und Daten getrennt, mit Fortschrittsbalken
+├─ windows/                   Windows-Programm: Fenster und Sperren (main, preload), Installer (setup.nsi), kleines Setup für
+│                             die geteilte Fassung (teile.nsi), Symbol und Bild
+├─ tools/windows.mjs, teile   Installer bauen, Installer in Teile zerlegen
 ├─ dist/game.js               gebündeltes Spiel (Build)
 ├─ assets/audio, sfx          Sprachaufnahmen, Geräusche und Musik (MP3)
 ├─ assets/tex, models.bin     Foto-Oberflächen (WebP) und gepackte 3D-Modelle, Quellen in CREDITS.md
@@ -135,6 +138,13 @@ Die **dynamische Musik** hat drei Schichten (Drone, Spannungs-Cluster, Jagd-Osti
 
 ### Controller (`core/input.js`)
 Der Xbox-Controller läuft über die Gamepad-API. Jede Aktion hat eine frei belegbare Taste, Menüs und Dialoge haben eine eigene Fokus-Steuerung. Runde Totzone, einstellbare Empfindlichkeit, Vibration und eine abschaltbare Zielhilfe. Die Anzeige wechselt automatisch zwischen Tasten- und Knopfsymbolen, je nachdem, was zuletzt benutzt wurde.
+
+### Windows-Programm (`windows/`, `tools/windows.mjs`)
+Das Windows-Programm ist die Web-Fassung in einer eigenen Hülle (Electron). Das Spiel selbst ist derselbe Code wie im Browser.
+- **Abgeschottet:** Die Dateien kommen über ein eigenes Protokoll (`nwo://spiel/…`), nicht aus dem Internet und nicht als freie Dateizugriffe. Das Spiel sieht nur vier Brücken (`window.NWO_APP`: beenden, Vollbild umschalten, abfragen, melden). Jede Internetadresse zeigt auf einen geschlossenen Anschluss im eigenen PC, denn Chromium lüde sonst beim ersten Start ein Wörterbuch nach.
+- **Unterschiede zum Browser:** Vollbild ab Start (wird gemerkt), F11 und Alt+Eingabe, Ton ohne ersten Klick, „Spiel beenden“ im Menü. Strg+W, F5 und Strg+R schließen oder laden nichts neu.
+- **Installer:** nur für den angemeldeten Benutzer, daher ohne Administratorrechte. Die Deinstallation löscht nur eigene Dateien und fragt nach den Spielständen.
+- **Geteilte Fassung:** `tools/teile.mjs` zerlegt den Installer in Stücke von höchstens 6,7 MB. Ein kleines Setup prüft sie auf Vollständigkeit und Prüfsumme, setzt sie zusammen und startet den Installer. Der Installer bleibt dabei Bit für Bit derselbe.
 
 ### Leistung
 Statisches Batching nach Material und Chunk, ein fester Licht-Pool, Schatten nur für die Taschenlampe, gecachte Texturen und vier Qualitätsstufen (Pixelratio, Schattenauflösung, Lichtanzahl, Grid-Schatten, MSAA, Bloom, Dichte der Raumdetails). Dazu kommen die dynamische Auflösung und ein Animations-LOD: Zombies weiter als 24 m von der Kamera werden nur in jedem dritten Bild animiert (mit aufsummierter Zeit, damit nichts ruckelt). Laufzeit-Decals (Einschusslöcher, Blut) sind auf 60 begrenzt, die ältesten verschwinden.

@@ -1,0 +1,18 @@
+NO WAY OUT - so installierst du das Spiel auf einem Windows-PC
+
+1. Lade in Google Drive den ganzen Ordner "NO WAY OUT Windows-Installer" herunter:
+   rechte Maustaste auf den Ordner, dann "Herunterladen".
+
+2. Klicke die heruntergeladene ZIP-Datei mit der rechten Maustaste an und wähle "Alle extrahieren".
+
+3. Öffne den neuen Ordner und starte "NO-WAY-OUT-Setup".
+   Zeigt Windows "Der Computer wurde durch Windows geschützt", klicke auf
+   "Weitere Informationen" und dann auf "Trotzdem ausführen".
+   Der Hinweis erscheint, weil das Spiel keine bezahlte Signatur hat.
+
+4. Folge dem Installer. Danach findest du NO WAY OUT auf dem Desktop und im Startmenü.
+
+Das brauchst du: Windows 10 oder 11 (64 Bit) und etwa 500 MB freien Speicher.
+Vollbild oder Fenster: Taste F11.
+Xbox-Controller: per USB-Kabel oder Bluetooth verbinden, das Spiel erkennt ihn von selbst.
+Entfernen: Windows-Einstellungen, Apps, NO WAY OUT, Deinstallieren.
