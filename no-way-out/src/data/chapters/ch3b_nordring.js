@@ -490,7 +490,7 @@ export default {
         if (m && !gd.contains(m.pos, -0.1)) { m.goTo(57.2, 26.8, { run: true }); await c.until(() => gd.contains(m.pos, -0.15), 5); if (!gd.contains(m.pos, -0.1)) m.teleport(57.2, 26.9, W); }
         if (!gd.contains(g.player.pos, 0.1)) { delete g.state.flags.fahrt; return; }
         if (m) m.stay();
-        gd.setGate('west', false); c.sound('door_metal', [56.2, 40, 27], { vol: 0.8 }); c.loop('gondel_m', 'elevator_motor', [57.5, 41, 27], { vol: 0.5, bus: 'sfx', ref: 4 });
+        g.level.noClimb = true; gd.setGate('west', false); c.sound('door_metal', [56.2, 40, 27], { vol: 0.8 }); c.loop('gondel_m', 'elevator_motor', [57.5, 41, 27], { vol: 0.5, bus: 'sfx', ref: 4 });
         await c.wait(0.5); c.fog(0.021, 9);
         c.objective('Halt dich fest.');
         const r = gd.go(18, { speed: 2.6, accel: 0.8 });
@@ -504,7 +504,8 @@ export default {
         await c.wait(1.0); c.loop('gondel_m', 'elevator_motor', [57.5, 12, 27], { vol: 0.45, bus: 'sfx', ref: 4 });
         for (const d of HOF) if (!g.state.removed.has(d.id) && !c.zombie(d.id)) c.spawn({ ...d });
         await gd.go(3, { speed: 2.6, accel: 0.8 }); c.stopLoop('gondel_m', 0.3); c.sound('door_metal', [57.5, 3.4, 28], { vol: 0.7 }); gd.setGate('sued', true);
-        c.flag('gondelY', 3); c.flag('im_hof'); delete g.state.flags.fahrt; if (m) m.follow();
+        for (const z of [...g.zombies]) if (/^w\d$/.test(z.id) && !gd.contains(z.pos)) c.despawn(z.id);   // wer oben am Fenster blieb, spielt keine Rolle mehr
+        g.level.noClimb = false; c.flag('gondelY', 3); c.flag('im_hof'); delete g.state.flags.fahrt; if (m) m.follow();
         c.objective('Schleich an der Westwand entlang zur Kellertreppe. Das Feuer hat sie angelockt.'); c.checkpoint('hof');
         await c.wait(0.8); await c.lines([{ s: 'mine', t: '(flüsternd) Das Feuer lockt sie an. Halt dich links, an der Hauswand.', v: 'm3b_s' }]);
       },
@@ -629,4 +630,13 @@ async function kurbel(c, gd, m) {
     c.boss('Handkurbel', Math.min(1, t / T), 1);
   }
   c.boss(null);
+  // Das Fenster steht offen: Wer ins Büro geraten ist, muss zurück, vorher fährt die Gondel nicht ab
+  const p = g.player, drin = () => !g.qte && p.mode === 'normal' && gd.contains(p.pos, -0.05);
+  for (let ruf = 0; !drin(); ruf -= 0.1) {
+    if (ruf <= 0 && !gd.contains(p.pos, -0.05)) { c.objective('Zurück in die Gondel! Durch das Fenster.'); c.say('mine', 'Sie ist frei! Zurück in die Gondel!', { v: 'm3b_u', d: 2 }); ruf = 9; }
+    await c.wait(0.1);
+  }
+  // Wer auf der Fensterkante steht, wird von Mine hereingezogen, dann schließt das Geländer
+  for (let i = 0; i < 30 && p.pos.z < 26.42; i++) { g.shift(p, 0, 0.03); await c.wait(0.016); }
+  gd.setGate('nord', false);
 }

@@ -36,7 +36,8 @@ function glintTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,0.75)'); g.addColorStop(0.5, 'rgba(255,255,255,0.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  // läuft nach außen weich aus: ein linearer Verlauf sieht im Dunkeln wie eine Kugel mit Rand aus
+  for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,255,255,${Math.pow(1 - i / 16, 2.8).toFixed(4)})`);
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   // feines Kreuz wie ein Lichtreflex
   x.globalCompositeOperation = 'lighter';

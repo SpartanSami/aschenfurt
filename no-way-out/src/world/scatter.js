@@ -79,11 +79,11 @@ export function addRats(level) {
   const free = (i, j, y) => g.inb(i, j) && (g.f[g.idx(i, j)] & F.FLOOR) && !(g.f[g.idx(i, j)] & (F.SOLID | F.DOOR | F.GLASS | F.PROP | F.TALL)) && Math.abs(g.floorY[g.idx(i, j)] - y) < 0.05 && !g.slope[g.idx(i, j)];
   for (let k = 0; k < num * 3 && rats.length < num && cells.length; k++) {
     const c = rng.pick(cells); if (rats.some((r) => Math.hypot(r.x - c.i, r.z - c.j) < 12)) continue;
-    const rot = c.sides[0], m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.always = true; m.scale.setScalar(1.5);
+    const rot = c.sides[0], m = new THREE.Mesh(geo, mat); m.castShadow = true; m.userData.always = true; m.scale.setScalar(2.8);   // Modell: 15 cm samt Schwanz → gut 40 cm
     // Laufrichtungen entlang der Wand
     const dx = Math.round(Math.cos(rot)), dz = Math.round(-Math.sin(rot)), run = (s) => { let n = 0; while (n < 14 && free(c.i + dx * s * (n + 1), c.j + dz * s * (n + 1), c.y)) n++; return n; };
     const a = run(1), b = run(-1); if (Math.max(a, b) < 3) continue;
-    const r = { m, x: c.i + 0.5 - Math.sin(rot) * 0.36, z: c.j + 0.5 - Math.cos(rot) * 0.36, y: c.y, dx, dz, a, b, s: 0, d: 0, t: rng.next() * 9, away: 0 };
+    const r = { m, x: c.i + 0.5 - Math.sin(rot) * 0.33, z: c.j + 0.5 - Math.cos(rot) * 0.33, y: c.y, dx, dz, a, b, s: 0, d: 0, t: rng.next() * 9, away: 0 };
     m.position.set(r.x, r.y, r.z); m.rotation.y = Math.atan2(dx, dz); level.root.add(m); rats.push(r);
   }
   level.rats = rats; if (!rats.length) return;

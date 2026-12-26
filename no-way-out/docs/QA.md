@@ -85,10 +85,17 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 | Sichtberechnung (was hinter Wänden liegt, wird nicht gezeichnet) | ✅ 210 Vergleichsbilder an zufälligen Stellen (106 mit geschlossenen Türen in allen zehn Abschnitten, 104 mit offenen in neun): mit und ohne Sichtberechnung kein einziges abweichendes Bild. Gespart wird viel: im Krankenhaus im Schnitt 211 statt 1 078 Zeichenaufrufe, im Hochhaus 510 statt 1 402. |
 | Stimmen von Mine, İlyas, Kowalski, Funk | ✅ gemessen: Sprechtempo 14–16 Zeichen/s, gleiche Lautheit, Tonhöhe passend zur Figur · ⚠️ nicht angehört. Fünf Zeilen fehlen noch (Untertitel vorhanden) |
 | Mund bewegt sich zur Stimme, Stimme kommt vom Ort der Figur | ✅ Pegel und Position geprüft |
-| Shader vorab übersetzen (Ladebildschirm) | @@WARM@@ |
-| Ausgelieferte Einzeldatei | @@FILE@@ |
+| Shader vorab übersetzen (Ladebildschirm) | ✅ In Kapitel 1 sind nach dem Laden 92 statt 17 Shader fertig, das kostet dort mit Software-Rendering rund 2 Sekunden. Über alle zehn Abschnitte entstehen 106 bis 141. |
+| Titelbild, Kapitelbilder, Ladebild (`tools/labor/titel.mjs`) | ✅ Das Titelbild erscheint nach wenigen Sekunden, die Kapitelauswahl zeigt Bilder und sperrt, was noch nicht erreicht ist. Nach dem Spiel ist das Titelbild wieder da, auf zu langsamen Rechnern schaltet es sich selbst ab. |
+| Speicher über alle zehn Abschnitte nacheinander (`tools/labor/kette.mjs`, Stufe „Hoch“) | @@MEM@@ |
+| Ausgelieferte Einzeldatei `NoWayOut.html` (28,5 MB) | ✅ direkt als Datei geöffnet: Titelbild, Kapitelauswahl, Kapitelstart und Rückkehr ins Menü, dazu der komplette Handy-Test. Keine Fehlermeldungen. |
+| Web-Fassung für den Spiel-Link (`tools/web.mjs`, `tools/labor/webtest.mjs`) | ✅ im abgeschotteten Rahmen mit strengen Ladeverboten: Fortschrittsbalken, Start, Kapitel 1, Oberflächen und Stimmen da, Controller-Abfrage erlaubt. Keine Fehlermeldungen. |
 
 ## Behobene Fehler (Auswahl)
+- **Die Fassadengondel fuhr ohne Sami ab** (Hochhaus): Während Mine kurbelt, steht das Bürofenster offen. Wer hineinstieg oder hineingezogen wurde, blieb oben zurück und kam nicht weiter. Aufgefallen ist das im Gesamtdurchlauf. Die Gondel wartet jetzt, Mine ruft, und das Geländer schließt vor der Abfahrt.
+- **Beim Festhalten zogen Zombies die Spielfigur durch Geländer.** Das Heranziehen und das Wegstoßen prüfen jetzt Wände, Geländer und Türen.
+- **Ratten waren nur so groß wie ein Streichholz.** Jetzt sind sie samt Schwanz gut 40 cm lang.
+- **Der Leuchtpunkt an Fundstücken sah im Dunkeln wie eine Kugel mit Rand aus.** Er läuft jetzt weich aus.
 - **Heller Bogen in der Luft:** Der Lichtkegel der Taschenlampe wurde an Decke und Wänden hart abgeschnitten, die Schnittlinie leuchtete als Bogen. Er läuft davor jetzt weich aus.
 - **Kleinzeug ohne Kontaktschatten:** Beim Einsparen von Zeichenarbeit fielen herumliegende Kleinteile aus der Umgebungsverdeckung, weil nur die Lage des ersten Stücks geprüft wurde. Vor der Auslieferung gefunden und behoben.
 - **Volle Tasche verdeckte Fundstücke:** Konnte Sami kein weiteres Erste-Hilfe-Set tragen, blieb es liegen und verdeckte in der Drogerie (4·2) den Zettel daneben. Solche Dinge treten jetzt zurück, und genaues Anvisieren zählt mehr als Nähe. Aufgefallen ist das erst im Gesamtdurchlauf mit voller Tasche.
@@ -136,21 +143,21 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 - Ein patrouillierender Zombie im Zellentrakt überforderte die emotionale Elif-Szene und wurde ersetzt.
 - Kapitel 5 und das Parkhaus waren zu dunkel, die Umgebungshelligkeit wurde angehoben.
 
-## Render-Last (Stufe „Mittel“, ganzes Bild mit Schatten und Vorab-Durchgängen)
-Gemessen mit `node tools/labor/last.mjs medium` an typischen Stellen.
+## Render-Last (ganzes Bild mit Schatten und Vorab-Durchgängen)
+Gemessen mit `node tools/labor/last.mjs high` und `medium` an typischen Stellen. Zwei Werte: zwei Stellen.
 
-| Abschnitt | Zeichenaufrufe | Dreiecke |
-|---|---|---|
-| 1 Krankenhaus | 314–575 | 125 000–221 000 |
-| 1·2 Notaufnahme (Start) | 69 | 27 000 |
-| 2 Forschung | 235–781 | 130 000–134 000 |
-| 2·2 Pumpwerk | 458–463 | 219 000 |
-| 2·3 Sektion C | 383 | 87 000 |
-| 3 Parkhaus | 449 | 416 000 |
-| 3·2 Hochhaus | 193 | 91 000 |
-| 4 U-Bahn | 645 | 201 000 |
-| 4·2 Linden-Passage | 542 | 473 000 |
-| 5 Stadt | @@CH5@@ |
+| Abschnitt | Hoch: Zeichenaufrufe | Hoch: Dreiecke | Mittel: Zeichenaufrufe | Mittel: Dreiecke |
+|---|---|---|---|---|
+| 1 Krankenhaus | 479 · 309 | 183 000 · 124 000 | 298 · 170 | 117 000 · 69 000 |
+| 1·2 Notaufnahme (Start) | 67 | 24 000 | 45 | 18 000 |
+| 2 Forschung | 630 · 226 | 120 000 · 128 000 | 424 · 128 | 76 000 · 73 000 |
+| 2·2 Pumpwerk | 386 · 438 | 203 000 · 214 000 | 224 · 241 | 110 000 · 112 000 |
+| 2·3 Sektion C | 374 | 85 000 | 207 | 46 000 |
+| 3 Parkhaus | 389 | 381 000 | 239 | 213 000 |
+| 3·2 Hochhaus | 193 | 91 000 | 105 | 50 000 |
+| 4 U-Bahn | 558 | 172 000 | 331 | 103 000 |
+| 4·2 Linden-Passage | 526 | 469 000 | 283 | 240 000 |
+| 5 Stadt | 886 · 774 | 569 000 · 589 000 | 665 · 469 | 426 000 · 334 000 |
 
 Der Arbeitsspeicher bleibt beim Spielen konstant (`tools/labor/speicher.mjs`, 40 s Echtzeit in Kapitel 1: JS-Speicher durchgehend 92 MB).
 
@@ -158,7 +165,8 @@ Der Arbeitsspeicher bleibt beim Spielen konstant (`tools/labor/speicher.mjs`, 40
 Der Autopilot braucht für die gesamte Kampagne **rund 32 Minuten reine Spielzeit** (letzter Lauf nach der Überarbeitung, Produktions-Build: 1: 4,0 · 1·2: 3,3 · 2: 4,3 · 2·2: 4,9 · 3: 4,6 · 4: 3,9 · 4·2: 2,9 · 5: 3,9 Minuten; in 1·2 und 2·2 wartet er Patrouillen ab). Er rennt sonst unsichtbar die kürzesten Wege ab, stirbt nie und liest Dokumente nicht. Das ist eine Untergrenze. Für menschliche Spieler ergibt sich daraus die Schätzung von etwa 1,5 bis 2 Stunden. Gemessen wurde das nicht.
 
 ## Grenzen der Tests
-- Der Autopilot fährt feste Routen ab. Er **schleicht und weicht nicht wie ein Mensch aus**, deshalb liefen die vollständigen Routen mit Unverwundbarkeit. Ob Verfolgungen fair sind, wurde zusätzlich ohne Unverwundbarkeit (Kapitel 1) und über die Zeitabstände der Skripte geprüft. Ein Feinschliff der Balance durch echte Spieltests wird empfohlen.
+- Der Autopilot fährt feste Routen ab. Er **schleicht und weicht nicht wie ein Mensch aus**, deshalb liefen die vollständigen Routen mit Unverwundbarkeit. Ob Verfolgungen fair sind, wurde zusätzlich ohne Unverwundbarkeit geprüft: Dabei schießt, heilt und flieht der Autopilot, und er schafft alle zehn Abschnitte. Er ist trotzdem kein Mensch. Ein Feinschliff der Balance durch echte Spieltests wird empfohlen.
 - Die Bildrate wurde nicht auf echter Grafikhardware gemessen. Software-Rendering ist dafür nicht aussagekräftig.
 - Klang und Musik wurden technisch geprüft (Laden, Abspielen), aber nicht angehört.
-- Die Gamepad-Unterstützung ist nach dem Standard-Mapping der Gamepad-API implementiert, aber nicht mit echter Hardware getestet.
+- Der Xbox-Controller wurde nur simuliert (Standard-Belegung der Gamepad-Schnittstelle), nicht mit echter Hardware getestet.
+- Handy und Tablet wurden nur im Browser nachgestellt.

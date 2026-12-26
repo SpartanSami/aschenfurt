@@ -31,6 +31,7 @@ import { makeZombie } from './ai/boss.js';
 import { NPC } from './ai/npc.js';
 import { Humanoid } from './ai/humanoid.js';
 import { Level } from './world/level.js';
+import { moveAgent } from './world/physics.js';
 import { LevelDef } from './world/leveldef.js';
 import { HUD } from './ui/hud.js';
 import { DocViewer } from './ui/docs.js';
@@ -628,6 +629,8 @@ export class Game {
     this._knock(z, 0.4);
     p.invulnUntil = this.time + 0.8;
   }
+  // Verschiebt Spieler oder Gegner, ohne dass sie durch Wände, Geländer oder Türen rutschen
+  shift(a, dx, dz) { const p = a === this.player; moveAgent(this.level, a.pos, dx, dz, { radius: a.radius, height: p ? a.height : 1.7, zombie: !p }); }
   _knock(z, amt) {
     const p = this.player;
     const dx = p.pos.x - z.pos.x, dz = p.pos.z - z.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -654,7 +657,7 @@ export class Game {
     if (inp.pressed('interact') || inp.pressed('vault')) { q.count += 0.55; }
     // Zombie zieht den Spieler heran
     const dx = z.pos.x - p.pos.x, dz = z.pos.z - p.pos.z, d = Math.hypot(dx, dz);
-    if (d > 0.75) { p.pos.x += dx / d * dt * 0.8; p.pos.z += dz / d * dt * 0.8; }
+    if (d > 0.75) this.shift(p, dx / d * dt * 0.8, dz / d * dt * 0.8);
     const blade = this.inventory.count('scalpel');
     this.hud.qteShow(q.count / q.need, 1 - q.t / q.window, blade);
     // Mit dem Skalpell sofort befreien (verbraucht die Klinge, verletzt den Angreifer schwer)
@@ -663,7 +666,7 @@ export class Game {
       p.mode = 'normal'; p.invulnUntil = this.time + 1.8; this.hands.stab();
       this.audio.play('stab', { vol: 0.9 });
       this.fx.puff(head.x, head.y - 0.2, head.z, { n: 30, w: 0.2, d: 0.2, size: 0.1, life: 0.8, color: 0x6a0c0a });
-      const k = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z) || 1; z.pos.x += (z.pos.x - p.pos.x) / k * 0.5; z.pos.z += (z.pos.z - p.pos.z) / k * 0.5;
+      const k = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z) || 1; this.shift(z, (z.pos.x - p.pos.x) / k * 0.5, (z.pos.z - p.pos.z) / k * 0.5);
       if (z.takeHit(3, false)) { this.stats.kills++; this.ach.kill({}); } else { z.staggerDur = 3.2; z.setState(ZS.STAGGER); }
       this.hud.toast('Abgewehrt!'); this.ach.unlock('abwehr'); this.story.fire('escapedGrab');
       return;
@@ -680,7 +683,7 @@ export class Game {
       this._endQTE();
       z.staggerDur = 2.4; z.setState(ZS.STAGGER);
       const kx = -dx / (d || 1), kz = -dz / (d || 1);
-      z.pos.x -= kx * 0.9; z.pos.z -= kz * 0.9;
+      this.shift(z, -kx * 0.9, -kz * 0.9);
       p.mode = 'normal'; p.invulnUntil = this.time + 1.8;
       p.stamina = Math.min(p.staminaMax(), p.stamina + 25); p.exhausted = false;
       this.hands.push();

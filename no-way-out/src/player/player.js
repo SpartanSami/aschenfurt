@@ -424,7 +424,7 @@ export class Player {
   // ---------------- Klettern ----------------
   // Steht Sami vor etwas, über das er klettern kann? (für den Kontext-Knopf der Touch-Steuerung)
   canVault() {
-    if (this.mode !== 'normal' || this.carry === 'heavy' || !this.game.level) return false;
+    if (this.mode !== 'normal' || this.carry === 'heavy' || !this.game.level || this.game.level.noClimb) return false;
     return !!findVault(this.game.level, this.pos, -Math.sin(this.yaw), -Math.cos(this.yaw), 1.15);
   }
   // Kann Sami gerade etwas zum Heilen benutzen?
@@ -434,7 +434,7 @@ export class Player {
     return !!(inv.count('bandage') || inv.count('medkit') || inv.count('pills') || (inv.has('serum') && this.game.state.flags.serum_kept && this.hp <= 45));
   }
   tryVault() {
-    if (this.mode !== 'normal' || this.carry === 'heavy') return false;
+    if (this.mode !== 'normal' || this.carry === 'heavy' || this.game.level.noClimb) return false;   // noClimb: während der Gondelfahrt nicht aussteigen
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     const v = findVault(this.game.level, this.pos, fx, fz, 1.15);
     if (!v) return false;

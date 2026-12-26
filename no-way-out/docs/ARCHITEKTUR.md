@@ -17,6 +17,7 @@ Fazit: UE5 hätte die bessere Grafikobergrenze. Ein *tatsächlich spielbares*, g
 no-way-out/
 ├─ index.html, style.css      Einstieg + Oberfläche
 ├─ NoWayOut.html              Einzeldatei-Version (Build)
+├─ tools/web.mjs              Fassung für Webseiten: Spiel und Daten getrennt, mit Fortschrittsbalken
 ├─ dist/game.js               gebündeltes Spiel (Build)
 ├─ assets/audio, sfx          Sprachaufnahmen, Geräusche und Musik (MP3)
 ├─ assets/tex, models.bin     Foto-Oberflächen (WebP) und gepackte 3D-Modelle, Quellen in CREDITS.md
@@ -86,7 +87,7 @@ no-way-out/
 Köpfe, Hände, Kleidung und Haare sind im Code geformte Flächen. Startwerte ab 100 ergeben weichere Gesichtszüge. Kittel und Weste sind eigene Hüllen über dem Oberkörper; ihre Dreiecke müssen nach außen zeigen, sonst werfen sie Schatten auf sich selbst (`tools/wind.mjs` prüft das). Beim Sprechen folgt der Unterkiefer dem Pegel der Sprachaufnahme.
 
 ### Aufzüge und Gondel (`world/lift.js`)
-Pro Rasterzelle gibt es nur eine Bodenhöhe. Ein Lift verschiebt deshalb Boden, Kabine und alle Personen darin gemeinsam; die Türen je Etage sind normale Türen, die nur auf ihrer Höhe wirken. Das Hochhaus nutzt vier Geschosse übereinander an verschiedenen Rasterstellen.
+Pro Rasterzelle gibt es nur eine Bodenhöhe. Ein Lift verschiebt deshalb Boden, Kabine und alle Personen darin gemeinsam; die Türen je Etage sind normale Türen, die nur auf ihrer Höhe wirken. Das Hochhaus nutzt vier Geschosse übereinander an verschiedenen Rasterstellen. Vor jeder Abfahrt prüft das Skript, ob Sami und Mine in der Kabine stehen; während der Gondelfahrt ist Klettern gesperrt (`level.noClimb`).
 
 ### Raumdetails (`world/clutter.js`)
 Nach dem Levelaufbau läuft ein Verteiler über alle begehbaren Zellen. Er legt Schmutz- und Ölflecken, Pfützen (glatt, spiegeln Lichter), Papier, Zeitungen, Pappe, Flugblätter, Putzbrocken, Laub (draußen), Wasserlaufspuren an Wänden und heruntergeklappte Deckenplatten mit dunklem Loch darüber. Die Häufigkeit hängt vom Abschnitt ab (z. B. mehr Rost und Pfützen im Pumpwerk, Ölflecken in der Garage, kein Papier im Pumpwerk). Gegenstände und Schalter bekommen einen freien Rand, Türen, Rampen, Glas und Wasser bleiben frei. Jede Sorte ist ein `InstancedMesh`, das ergibt rund 10 zusätzliche Draw-Calls je Level. Alles ist reine Dekoration ohne Kollision.

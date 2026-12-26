@@ -12,7 +12,7 @@ Sami erwacht ohne Erinnerung in einem Krankenhaus. In seiner Akte steht kein Nam
 |---|---|
 | **Einzeldatei** | `NoWayOut.html` per Doppelklick öffnen. Alles ist enthalten, inklusive Sprachaufnahmen, und läuft offline. |
 | **Projektordner** | `index.html` öffnen (lädt `dist/game.js`). Über einen lokalen Webserver (`npx http-server .`) werden die Sprachaufnahmen aus `assets/audio/` geladen. |
-| **Online** | Den Ordner zum Beispiel über GitHub Pages veröffentlichen und `…/no-way-out/` aufrufen. |
+| **Online** | `node tools/web.mjs` legt in `tools/out/web` eine Fassung für Webseiten ab. Sie zeigt beim Laden einen Fortschrittsbalken. Oder den ganzen Ordner über GitHub Pages veröffentlichen und `…/no-way-out/` aufrufen. |
 
 **Smartphone, iPad und Tablets:** Das Spiel erkennt Touch-Geräte und blendet eine eigene Steuerung ein:
 - **Linke Bildschirmhälfte:** Stick zum Bewegen. Ganz nach außen geschoben wird gerannt. Darüber liegt **Zielen** (tippen = an/aus, halten = solange gehalten).
@@ -131,6 +131,8 @@ CHOICE=hope node tools/playtest.mjs ch5 --god  # Finale mit bestimmter Entscheid
 node tools/safes.mjs        # prüft Hinweise, Codes und Inhalt der fünf Tresore
 node tools/padtest.mjs spiel # Controller-Test mit simuliertem Xbox-Controller
 node tools/touchtest.mjs     # Handy-Test mit simulierten Berührungen (915×412)
+node tools/labor/titel.mjs   # Titelbild, Kapitelauswahl und Ladebild prüfen (--datei: ausgelieferte Einzeldatei)
+node tools/labor/kette.mjs   # Speicherbedarf über alle zehn Abschnitte
 node tools/playtest.mjs ch2 --fight            # wie oben, aber verwundbar: der Autopilot kämpft, heilt und weicht aus
 node tools/map.mjs ch3      # Draufsicht eines Levels als PNG (tools/out)
 ```

@@ -1,6 +1,6 @@
 // Automatischer Durchspieltest: steuert Sami per Autopilot durch ein Kapitel (echte Bewegung, Kollision,
 // Türen, Skripte, Checkpoints) und meldet Fehler, Feststecken und fehlende Story-Fortschritte.
-// node tools/playtest.mjs <chapter|all> [--god] [--shots] [--ab=<Schritt>] [--bis=<Schritt>]  (--ab: ab dem letzten Speicherpunkt vor dem Schritt; NOSNAP=1: Speicherpunkte nicht mitschreiben)
+// node tools/playtest.mjs <chapter|all> [--god] [--shots] [--ab=<Schritt>] [--bis=<Schritt>]  (--ab: ab dem letzten Speicherpunkt vor dem Schritt; NOSNAP=1: Speicherpunkte nicht mitschreiben; --js="…": statt der Route einen eigenen Schritt ausführen)
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
@@ -196,7 +196,7 @@ await page.evaluate(() => {
 });
 
 const SEQ = args.includes('--seq');
-const TIMES = [], AB = +((args.find((a) => a.startsWith('--ab=')) || '').slice(5) || 0), BIS = +((args.find((a) => a.startsWith('--bis=')) || '').slice(6) || 999);
+const TIMES = [], AB = +((args.find((a) => a.startsWith('--ab=')) || '').slice(5) || 0), BIS = +((args.find((a) => a.startsWith('--bis=')) || '').slice(6) || 999), EIGEN = (args.find((a) => a.startsWith('--js=')) || '').slice(5);
 async function runChapter(ch, first = true) {
   const route = ROUTES[ch];
   if (!route) { console.log('Keine Route für', ch); return false; }
@@ -211,13 +211,13 @@ async function runChapter(ch, first = true) {
   await page.evaluate((f) => { AUTO.fight = f; AUTO.shots = 0; AUTO.minHp = 100; }, args.includes('--fight'));
   const t0 = await page.evaluate(() => window.NWO.time || 0);
   let ok = true;
-  for (const [k, step] of route.entries()) {
+  for (const [k, step] of EIGEN ? [[from, { label: 'Eigener Schritt', js: EIGEN }]] : route.entries()) {
     if (k < from || k > BIS) continue;
     const res = await page.evaluate(`(async () => { try { return await (async () => { ${step.js.replace(/__CHOICE__/g, process.env.CHOICE || 'hope')} })(); } catch (e) { if (e.message === 'TOT') return 'gestorben: ' + (NWO.deathKind || ''); throw e; } })()`);
     const st = await page.evaluate(() => window.AUTO.state());
     console.log(`${String(k).padStart(2)} ${step.label.padEnd(36)} -> ${JSON.stringify(res)} | ${st.mode}/${st.pmode} hp${st.hp} @${st.x},${st.z} | ${st.obj}`);
     if (shots) await page.screenshot({ path: `tools/out/pt_${ch}_${k}.png` });
-    const sn = await page.evaluate(() => JSON.stringify(window.NWO.lastSnapshot || null)); if (sn !== lastSnap && sn !== 'null' && JSON.parse(sn).chapter === ch) { lastSnap = sn; snaps[k + 1] = JSON.parse(sn); if (!process.env.NOSNAP) fs.mkdirSync(path.dirname(snapFile), { recursive: true }), fs.writeFileSync(snapFile, JSON.stringify(snaps)); }
+    const sn = await page.evaluate(() => JSON.stringify(window.NWO.lastSnapshot || null)); if (sn !== lastSnap && sn !== 'null' && JSON.parse(sn).chapter === ch) { lastSnap = sn; snaps[k + 1] = JSON.parse(sn); if (!process.env.NOSNAP && !EIGEN) fs.mkdirSync(path.dirname(snapFile), { recursive: true }), fs.writeFileSync(snapFile, JSON.stringify(snaps)); }
     if (res === false || st.pmode === 'dead') { ok = false; console.log('!! Schritt fehlgeschlagen'); break; }
   }
   const t1 = await page.evaluate(() => window.NWO.time || 0);
