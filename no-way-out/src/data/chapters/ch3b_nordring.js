@@ -225,7 +225,7 @@ export default {
     L.interact('tor', 21.95, 48.45, { prompt: 'Schlüsselschalter', y: 1.3, radius: 1.3, mesh: 'switch', rot: E, repeat: true, enabled: (g) => !g.state.flags.tor_auf });
     L.interact('mieter', 16.8, 27.4, { prompt: 'Mietertafel lesen', y: 4.5, radius: 1.5, repeat: true }); L.interact('mieter2', 16.8, 19.4, { prompt: 'Mietertafel lesen', y: Y11 + 1.5, radius: 1.4, repeat: true });
     L.interact('sicherung', 39.75, 23.5, { prompt: 'Sicherungen einschalten', y: Y4 + 1.35, radius: 1.4, repeat: true, enabled: (g) => !g.state.flags.og4_an });
-    L.interact('kowalski', 14.2, 13.5, { prompt: 'Anklopfen', y: Y11 + 1.3, radius: 1.5, repeat: true, enabled: (g) => !g.state.flags.schluessel });
+    L.interact('kowalski', 14.2, 13.5, { prompt: 'Anklopfen', y: Y11 + 1.3, radius: 1.5, repeat: true, enabled: (g) => !g.state.flags.schluessel && !g.story.running.has('c3b_kowalski') });
     L.interact('zaehler', 14.2, 11.6, { prompt: 'Zählerkasten öffnen', y: Y11 + 1.35, radius: 1.3, enabled: (g) => !!g.state.flags.kowalski_pills });
     L.interact('pad_dach', 40.93, 5.0, { prompt: 'Codeschloss', y: YD + 1.35, radius: 1.3, mesh: 'panel', rot: E, repeat: true, enabled: (g) => !g.state.flags.dach_offen });
     L.interact('fackel', 60.0, 15.6, { prompt: 'Signalfackel zünden', y: YD + 0.2, radius: 1.7, enabled: (g) => !g.state.flags.heli_da });
@@ -427,9 +427,9 @@ export default {
       },
     },
     {
-      id: 'c3b_kowalski', when: 'interact:kowalski', once: false, if: (c) => !c.get('schluessel'), do: async (c) => {
+      id: 'c3b_kowalski', when: 'interact:kowalski', once: false, if: (c) => !c.get('schluessel') && !c.g.story.running.has('c3b_kowalski'), do: async (c) => {
         const g = c.g;
-        c.flag('schluessel'); c.sound('knock', [14.1, 37.2, 13.5], { vol: 0.9 });
+        c.sound('knock', [14.1, 37.2, 13.5], { vol: 0.9 });
         await c.wait(1.3);
         const k = (t, v) => ({ s: 'kowalski', t, v, pos: [13.4, 37.4, 13.5] });   // er spricht durch die geschlossene Wohnungstür
         await c.lines([
@@ -438,7 +438,7 @@ export default {
           k('Den Torschlüssel … Dann bist du das. Der aus dem Brief.', 'k3b_b'),
           k('Montag lag ein Umschlag im Kasten. Geld und ein Zettel: Fragt jemand nach dem Torschlüssel, gib ihn her.', 'k3b_c'),
         ]);
-        c.sound('paper', [14.2, 36.1, 13.5], { vol: 0.9 }); c.sound('pickup', [14.2, 36.1, 13.5], { vol: 0.8 }); c.give('key', 'key_u3', 'Torschlüssel U3');
+        c.sound('paper', [14.2, 36.1, 13.5], { vol: 0.9 }); c.sound('pickup', [14.2, 36.1, 13.5], { vol: 0.8 }); c.give('key', 'key_u3', 'Torschlüssel U3'); c.flag('schluessel');
         c.look(14.3, 36.05, 13.5, 2.4); await c.wait(1.0); c.unlook();
         await c.lines([
           { s: 'mine', t: 'Machen Sie auf. Ich bin Ärztin.', v: 'm3b_l' },
@@ -464,7 +464,9 @@ export default {
     { id: 'c3b_tresor', when: 'closed:c3b_tresor', do: async (c) => { c.flag('read:c3b_tresor'); c.fact('Wohnung Hoang (4. Stock): Der Tresorcode ist der Hochzeitstag, erst der Tag, dann der Monat. Im Schlafzimmer hängt das Hochzeitsbild.'); } },
     {
       id: 'c3b_pad', when: 'interact:pad_dach', once: false, do: async (c) => {
-        const k = c.get('schluessel'), ok = await c.keypad({ title: 'Dachtür · Nordring 12', code: CODE, note: k ? 'Stockwerke von: Brandt · Özdemir · Weiss · Lehmann' : 'Vierstellig. Der Hausmeister kennt den Code.', hint: k ? 'Brandt wohnt im 4., Özdemir im 7., Weiss im 2., Lehmann im 9. Stock.' : 'Kowalski wohnt hinter der Tür mit dem Licht.' });
+        // Wer den Code schon kennt, darf Kowalski nicht überspringen: Ohne Torschlüssel wäre der Keller später eine Sackgasse
+        if (!c.g.inventory.has('key_u3')) { c.say('sami', 'Erst zum Hausmeister. Ohne den Torschlüssel kommen wir unten nicht raus.', { d: 3.2 }); return; }
+        const ok = await c.keypad({ title: 'Dachtür · Nordring 12', code: CODE, note: 'Stockwerke von: Brandt · Özdemir · Weiss · Lehmann', hint: 'Brandt wohnt im 4., Özdemir im 7., Weiss im 2., Lehmann im 9. Stock.' });
         if (!ok) return;
         c.flag('dach_offen'); c.sound('unlock', [41, 40.2, 4.5], { vol: 0.9 }); c.unlock('d_dach'); await c.wait(0.3); c.open('d_dach');
         c.g.audio.stopLoop('amb', 1.5); c.g.audio.loop('amb_d', 'amb_roof', { vol: 0.55, bus: 'amb', reverb: false }); c.rain(true); c.fog(0.011, 5);

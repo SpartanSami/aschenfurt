@@ -1,11 +1,11 @@
 // Speicher über mehrere Abschnitte hinweg, wie im echten Spiel (ohne Debug, mit Shader-Vorarbeit beim Laden):
-// node tools/labor/kette.mjs [qualität] [kapitel,…] [--datei]   → je Abschnitt Ladezeit, JS-Speicher, Texturen, Arbeitsspeicher der Prozesse
+// node tools/labor/kette.mjs [qualität] [kapitel,…] [--datei] [--handy]   → je Abschnitt Ladezeit, JS-Speicher, Texturen, Arbeitsspeicher der Prozesse
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
-const datei = process.argv.includes('--datei'), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), [q = 'high', liste = 'ch1,ch1b,ch2,ch2b,ch2c,ch3,ch3b,ch4,ch4b,ch5'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const datei = process.argv.includes('--datei'), handy = process.argv.includes('--handy') ? { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', hasTouch: true, isMobile: true } : {}, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), [q = 'high', liste = 'ch1,ch1b,ch2,ch2b,ch2c,ch3,ch3b,ch4,ch4b,ch5'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 const srv = http.createServer((a, r) => { const p = path.join(root, decodeURIComponent(a.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }); await new Promise((r) => srv.listen(0, r));
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 480, height: 270 } }), errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 480, height: 270 }, ...handy }), errs = []; pg.on('pageerror', (e) => errs.push(e.message));
 await pg.addInitScript((s) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: s, v2: true })), q);
 // Belegter Grafikspeicher: alle Textur-Anforderungen mitzählen (Breite × Höhe × Bytes, mit Verkleinerungsstufen)
 await pg.addInitScript(() => {

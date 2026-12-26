@@ -207,7 +207,9 @@ export class Renderer {
     }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.35, 1.15);
     // Ein einziger ungültiger Bildpunkt (NaN/unendlich) würde sonst beim Weichzeichnen das ganze Bild schwarz färben
-    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); float nv = texel.r + texel.g + texel.b; if ( isnan( nv ) || isinf( nv ) || ! ( nv < 1.0e5 ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 60.0 ) );'); hp.needsUpdate = true;
+    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); float nv = texel.r + texel.g + texel.b; if ( isnan( nv ) || isinf( nv ) || ! ( nv < 1.0e5 ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 30.0 ) );'); hp.needsUpdate = true;
+    // Das Original schneidet die Glockenkurve bei einer Standardabweichung ab: Helle Punkte bekämen einen eckigen Hof. Hier läuft sie bis fast null aus.
+    this.bloom.separableBlurMaterials.forEach((m, i) => { const s = [1.6, 2.7, 3.8, 4.9, 6][i], n = Math.ceil(s * 2.6) + 1, w = []; for (let k = 0; k < n; k++) w.push(Math.exp(-0.5 * k * k / (s * s)) / (s * 2.5066)); m.defines.KERNEL_RADIUS = n; m.uniforms.gaussianCoefficients.value = w; m.needsUpdate = true; });
     this.bloom.enabled = q.bloom && this.settings.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());

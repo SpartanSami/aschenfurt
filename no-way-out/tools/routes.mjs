@@ -176,7 +176,7 @@ export const ROUTES = {
     S('Raus auf den Bahnsteig', "NWO.player.crouched = false; await AUTO.goto(56.5, 26.3); return await AUTO.goto(56.5, 23.2);"),
     S('Zum Betriebsraum', "await AUTO.goto(74.5, 22.5); return await AUTO.goto(79.2, 21.6);"),
     S('Geständnis + Entscheidung', "AUTO.choicePick = (o) => o[0].id; await AUTO.wait(55); return NWO.state.flags.ilyas_judged;"),
-    S('Aufnahme 4', "await AUTO.goto(78.2, 20.6); AUTO.interact('frag4'); await AUTO.wait(16); return NWO.state.fragments.has('frag4');"),
+    S('Aufnahme 4', "await AUTO.goto(80.1, 21.5); AUTO.interact('frag4'); await AUTO.wait(16); return NWO.state.fragments.has('frag4');"),
     S('In den Tunnel', "await AUTO.goto(75.2, 22.5); await AUTO.goto(74.5, 24.5); return await AUTO.goto(74.6, 27.3);"),
     S('Tunnel nach Osten', "await AUTO.goto(86, 27.5); return await AUTO.goto(94, 27.5);"),
     S('Horde: zum Bahnsteig', "await AUTO.goto(102.5, 25.6, {sprint:true}); NWO.player.yaw = 0; NWO.tap('Space'); await AUTO.wait(1.5); return NWO.player.pos.y;"),

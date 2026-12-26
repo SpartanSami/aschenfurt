@@ -31,6 +31,7 @@ no-way-out/
 │  ├─ world/                  grid (Raster, Sichtlinien, A*), leveldef (Level-DSL), level (Aufbau),
 │  │                          batcher (statisches Batching), door, physics, props…props5, propmodels, items,
 │  │                          clutter/scatter (automatische Raumdetails, Kleinkram, Ratten),
+│  │                          settle (legt Fundstücke auf die Fläche darunter),
 │  │                          lift (fahrende Aufzüge), heli, vision (was hinter Wänden
 │  │                          liegt, wird nicht gezeichnet), skyline (Himmel, brennende Stadt, Fluss)
 │  ├─ player/                 player (Bewegung, Ausdauer, Verstecken, Heilen …), weapon, fphands/hands (Hände)
@@ -120,6 +121,8 @@ Bewegung mit Beschleunigung, Head-Bob, Hinken, Schwanken bei Verletzung, Ausdaue
 - Zielsuche (`player._findTarget`): Reichweite über Augenabstand oder waagerechten Abstand (für Dinge am Boden), Blickwinkel auf Touch-Geräten großzügiger, Sichtprüfung `grid.losReach()` (nur Wände, geschlossene Türen, Glas).
 
 ### Fundstücke
+Die Kapitel geben für Gegenstände nur ungefähr an, wo sie liegen (`L.item(typ, x, z, { h })`). Nach dem Aufbau legt `world/settle.js` sie auf die echte Oberfläche: Es trägt alle Dreiecke in der Nähe in ein feines Höhenraster ein und sucht den nächsten freien Platz, an dem der Gegenstand vollständig aufliegt, nichts im Weg ist und den man im Stehen sieht. Findet sich keiner, kommt er auf den Boden, Papier in Augenhöhe an die Wand. `fix: true` schaltet das für einen Gegenstand ab. Das kostet beim Laden rund 0,1 Sekunden und macht die Karten unabhängig von den Maßen der Möbel.
+
 Jeder aufnehmbare Gegenstand trägt einen kleinen, additiv gemischten Lichtpunkt (`items.makeGlint`), der pulsiert und alle paar Sekunden aufblitzt. Er wird nicht von Lampen beleuchtet und ist deshalb auch im Dunkeln zu sehen; die Farbe zeigt die Art (Munition gelb, Heilmittel grün, Schlüssel/Story blau, Aufnahmen rot, Dokumente und Wurfgegenstände schwach).
 
 ### Speichern

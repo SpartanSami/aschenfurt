@@ -212,7 +212,7 @@ export default {
     L.item('doc', 37.0, 38.4, { id: 'doc_patho', doc: 'c1b_patho', h: 0.78 });
     L.item('pills', 50.5, 39, { id: 'p1b_laundry', h: 1.2, notHard: true });
     L.item('bottle', 41.5, 35, { id: 'b1b_bottle2', h: 0.95 });
-    L.item('keycard', 31.0, 44.4, { id: 'card_nexara', keyId: 'card_nexara', name: 'NEXARA-Zugangskarte (Kurier)', h: 0.08 });
+    L.item('keycard', 31.6, 44.25, { id: 'card_nexara', keyId: 'card_nexara', name: 'NEXARA-Zugangskarte (Kurier)', h: 0.01 });
     L.item('doc', 30.4, 45.4, { id: 'doc_kurier', doc: 'c1b_kurier', h: 0.03 });
     L.item('ammo', 31.9, 45.4, { id: 'ammo1b_b', h: 0.03, rounds: 15 });
     // Zusätzliche Fundstücke am Wegesrand (liegen am Boden an der Wand und leuchten auf)

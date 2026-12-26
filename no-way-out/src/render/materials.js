@@ -269,10 +269,11 @@ normal = normalize( ( viewMatrix * vec4( nwoWaterN( ( uCamWorld * vec4( - vViewP
 #endif`)
       .replace(
         '#include <lights_fragment_begin>',
-        THREE.ShaderChunk.lights_fragment_begin.replace(
+        // Zurückgeworfenes Licht der Lampe (erkennbar am Abfall 1,5) hellt nur auf, es darf keinen Glanzpunkt setzen
+        'vec3 nwoSpec;\n' + THREE.ShaderChunk.lights_fragment_begin.replace(
           'getPointLightInfo( pointLight, geometryPosition, directLight );',
-          'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= nwoGridVis( geometryPosition, geometryNormal, pointLight.position );'
-        )
+          'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= nwoGridVis( geometryPosition, geometryNormal, pointLight.position );\n\t\tnwoSpec = reflectedLight.directSpecular;'
+        ).replace(/(pointLightShadow[\s\S]*?RE_Direct\( directLight[^;]*;)/, '$1\n\t\tif ( pointLight.decay < 1.6 ) reflectedLight.directSpecular = nwoSpec;')
       )
       .replace('#include <lights_fragment_end>', `
 #if defined( RE_IndirectDiffuse )
@@ -287,7 +288,7 @@ normal = normalize( ( viewMatrix * vec4( nwoWaterN( ( uCamWorld * vec4( - vViewP
 #include <lights_fragment_end>`);
   };
   const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
-  mat.customProgramCacheKey = () => prevKey() + '|nwoGrid2';
+  mat.customProgramCacheKey = () => prevKey() + '|nwoGrid3';
   return mat;
 }
 

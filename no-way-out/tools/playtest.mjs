@@ -220,6 +220,8 @@ async function runChapter(ch, first = true) {
     const sn = await page.evaluate(() => JSON.stringify(window.NWO.lastSnapshot || null)); if (sn !== lastSnap && sn !== 'null' && JSON.parse(sn).chapter === ch) { lastSnap = sn; snaps[k + 1] = JSON.parse(sn); if (!process.env.NOSNAP && !EIGEN) fs.mkdirSync(path.dirname(snapFile), { recursive: true }), fs.writeFileSync(snapFile, JSON.stringify(snaps)); }
     if (res === false || st.pmode === 'dead') { ok = false; console.log('!! Schritt fehlgeschlagen'); break; }
   }
+  // Am Ende der Route muss der nächste Abschnitt laden oder der Abspann laufen, sonst ist der Abschnitt nicht geschafft
+  if (ok && !EIGEN && BIS >= route.length && await page.evaluate((c) => window.NWO.chapter.id === c && window.NWO.mode !== 'ending', ch)) { ok = false; console.log('!! Abschnitt nicht beendet'); }
   const t1 = await page.evaluate(() => window.NWO.time || 0);
   console.log(`Spielzeit Autopilot ${ch}: ${((t1 - t0) / 60).toFixed(1)} min`);
   console.log('Grafikspeicher: ' + await page.evaluate(() => { const i = window.NWO.renderer.r.info; return `${i.memory.geometries} Geometrien, ${i.memory.textures} Texturen, ${i.programs.length} Shader`; }));   // wächst das über die Kapitel, gibt ein Abschnitt etwas nicht frei

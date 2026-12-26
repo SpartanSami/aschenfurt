@@ -10,6 +10,7 @@ import './propmodels.js';
 import { Vision } from './vision.js';
 import { buildClutter } from './clutter.js';
 import { scatterProps, addRats } from './scatter.js';
+import { settleItems } from './settle.js';
 import { LightShafts } from '../render/shafts.js';
 import { getMat, colorMat, emissiveMat, decalMat, signMat, waterMat, UV_SCALE, V_FULL, GRID_UNIFORMS } from '../render/materials.js';
 import { LightSystem } from '../render/lighting.js';
@@ -72,6 +73,8 @@ export class Level {
     const batch = new Batcher();
     this._buildStatic(batch);
     for (const s of def.stairs) if (s.stairs) this._buildStairs(batch, s);
+    // Wagen, auf denen etwas liegen soll, bekommen oben freie Fläche
+    for (const p of def.props) if (p.type === 'cart' && def.items.some((i) => (i.h ?? 0.78) > 0.7 && Math.hypot(i.x - p.x, i.z - p.z) < 0.6)) p.o.frei = true;
     for (const p of def.props) this._placeProp(batch, p);
     for (const d of def.doors) { const door = new Door(this, d); this.doors.push(door); this.doorById.set(d.id, door); door.buildFrame(batch); }
     for (const dd of this.doors) if (dd.def.double) dd.partner = this.doors.find((o) => o !== dd && o.def.double === dd.def.double) || null;
@@ -95,6 +98,7 @@ export class Level {
     for (const t of def.triggers) this.triggers.push({ ...t, inside: false });
     for (const s of def.sounds) this.emitters.push({ ...s, y: s.y ?? 1.5 });
     batch.build(this.root);
+    try { const t = performance.now(); settleItems(this); this.settleMs = performance.now() - t; } catch (e) { console.error('Fundstücke:', e); }
     for (const d of def.lifts) { const l = new Lift(this, d); this.lifts.push(l); this.liftById.set(d.id, l); buildLift(this, l); }
     for (const s of def.skylines) this.skylines.push(new Skyline(this, s));
     scene.add(this.root);

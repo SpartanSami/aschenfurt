@@ -142,7 +142,7 @@ Debug-Modus: `index.html?debug` öffnet das Spiel mit F3 (Statistik), F4 (unverw
 ## ⚠️ Ehrliche Einordnung
 
 - Die Grafik ist für ein Browser-Spiel aufwendig, aber **kein Triple-A-Niveau**: Dafür arbeiten Studios jahrelang mit Schauspielern, Motion-Capture und eigener Technik. Figuren und Animationen entstehen hier im Code.
-- Die Spielzeit liegt je nach Spielweise bei etwa **1,5 bis 2 Stunden**. Gemessen ist nur die Untergrenze: Der Autopilot, der unsichtbar die kürzesten Wege rennt, braucht rund 32 Minuten reine Spielzeit.
+- Die Spielzeit liegt je nach Spielweise bei etwa **2 bis 2,5 Stunden**. Gemessen ist nur die Untergrenze: Der Autopilot, der unsichtbar die kürzesten Wege rennt, braucht rund 44 Minuten reine Spielzeit.
 - Die Stimmen stammen von englischsprachigen ElevenLabs-Stimmen, die Deutsch sprechen. Ein leichter Akzent ist möglich.
 - **Lizenz der Töne:** Sie wurden mit einem kostenlosen ElevenLabs-Konto erzeugt und dürfen nur nichtkommerziell genutzt werden. Für einen Verkauf wären ein bezahltes Konto oder andere Töne nötig.
 - Begleiter werden von Zombies bewusst ignoriert, damit keine frustrierenden Eskortpassagen entstehen. Gefahr für sie entsteht nur durch die Inszenierung.

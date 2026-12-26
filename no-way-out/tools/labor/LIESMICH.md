@@ -7,5 +7,6 @@ Werkzeuge aus der Entwicklung, nicht Teil des Spiels. Sie erwarten einen Arbeits
 - `fig.mjs`, `fig.js`, `f6.json`, `f8.json`: Figuren einzeln ansehen (Zombies, Gesichter).
 - `pgal.*`: Möbelgalerie. `nan.js`: findet ungültige Bildpunkte. `vd.sh`, `vdiff.js`: Vergleich mit und ohne Sichtberechnung.
 - `titel.mjs`: Titelbild, Kapitelauswahl und Ladebild prüfen und fotografieren (`--datei` = ausgelieferte Einzeldatei). `lade.mjs`: Ablauf des Ladebildschirms. `webtest.mjs`: Web-Fassung im abgeschotteten Rahmen prüfen. `kette.mjs`: Speicher über alle Abschnitte.
+- `schwebt.mjs`: findet Fundstücke, die schweben, überstehen, in etwas stecken oder nicht zu sehen sind (`node tools/labor/schwebt.mjs [kapitel,…]`).
 - `last.mjs`: Zeichenaufrufe und Dreiecke je Abschnitt. `doppelt.mjs`: ein Bild in seine Durchgänge zerlegen. `speicher.mjs`: Speicherverlauf beim Spielen. `warm.mjs`: Shader-Vorarbeit messen.
 - `lauf.sh`, `enden.sh`: Testspieler durch mehrere Kapitel bzw. alle vier Enden. `perf.js`, `calls.js`, `zeit.mjs`: Last und Ladezeit.

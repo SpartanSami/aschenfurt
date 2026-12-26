@@ -117,7 +117,7 @@ export default {
     L.item('doc', 45.5, 28.4, { id: 'doc_zettel4', doc: 'c4_zettel', h: 0.5 });
     L.item('medkit', 62.5, 28.5, { id: 'mk4', h: 0.5, notHard: true });
     L.item('doc', 80.6, 22.9, { id: 'doc_stoer', doc: 'c4_stoerung', h: 0.78 });
-    L.item('recorder', 77.9, 19.3, { id: 'frag4', h: 1.2, fragment: FRAG4 });
+    L.item('recorder', 80.15, 22.75, { id: 'frag4', h: 0.78, fragment: FRAG4 });
     L.item('bandage', 89.2, 23.4, { id: 'b4_niche', h: 0.02 });
     L.item('doc', 104.5, 13.9, { id: 'doc_plan', doc: 'c4_plan', h: 0.86 });
     L.item('bandage', 101.2, 16.5, { id: 'b4_stell', h: 1.2, extra: true });
