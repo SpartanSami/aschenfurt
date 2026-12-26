@@ -20,7 +20,9 @@ const SPEAKERS = {
   kowalski: { name: 'Kowalski', color: '#e0b48a' },
 };
 
-class Cancelled extends Error {}
+class Cancelled extends Error { constructor() { super('abgebrochen'); this.name = 'Cancelled'; } }
+// Beim Kapitelwechsel werden laufende Abläufe abgebrochen. Wartet niemand auf sie, ist das kein Fehler.
+if (typeof window !== 'undefined') window.addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Cancelled) e.preventDefault(); });
 
 export class Story {
   constructor(game) {

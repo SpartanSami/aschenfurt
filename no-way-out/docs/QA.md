@@ -75,13 +75,13 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 
 | Prüfung | Ergebnis |
 |---|---|
-| Alle zehn Abschnitte einzeln, unverwundbar | ✅ 1: 4,1 · 1·2: 3,9 · 2: 4,4 · 2·2: 4,8 · 2·3 (Sektion C): 3,6 · 3: 3,0 · 3·2 (Hochhaus): @@3B@@ · 4: 3,6 · 4·2: 3,0 · 5: 3,8 Minuten Autopilot-Spielzeit, keine Skriptfehler, jede Interaktion wie von einem Spieler anwählbar |
+| Alle zehn Abschnitte einzeln, unverwundbar | ✅ 1: 4,1 · 1·2: 3,9 · 2: 4,4 · 2·2: 4,8 · 2·3 (Sektion C): 3,6 · 3: 3,0 · 3·2 (Hochhaus): 8,9 · 4: 3,6 · 4·2: 3,0 · 5: 3,8 Minuten Autopilot-Spielzeit, keine Skriptfehler, jede Interaktion wie von einem Spieler anwählbar |
 | Alle vier Ausgänge in Kapitel 5 | ✅ Hoffnung · İlyas bleibt · Sami bleibt · Geheimnis |
 | **Gesamte Kampagne am Stück** (zehn Abschnitte, Zustand wird übernommen) | @@SEQ@@ |
-| Ohne Unverwundbarkeit (Mittel) | @@FIGHT@@ |
+| Ohne Unverwundbarkeit (Mittel, der Autopilot schießt und heilt sich) | ✅ alle zehn Abschnitte einzeln geschafft. Das Pumpwerk (2·2) war der schwerste: anfangs starb der Bot dort mehrfach, nach der Entschärfung und mit realistischerem Zielen drei von drei Läufen ohne Lebensverlust, mit 47 bis 66 Schuss Rest · ⚠️ das ist ein Programm, kein Mensch: Ob es sich fair anfühlt, zeigt erst das Spielen |
 | Fünf Tresore (`tools/safes.mjs`) | ✅ Hinweise lesbar, falscher Code bleibt zu, richtiger öffnet, Inhalt kommt an, Erfolg „Panzerknacker“ |
-| Xbox-Controller, simuliert (`tools/padtest.mjs`) | @@PAD@@ |
-| Touch-Steuerung nach dem Umbau (Pixel-Größe quer) | @@TOUCH@@ |
+| Xbox-Controller, simuliert (`tools/padtest.mjs`) | ✅ Menüs komplett ohne Maus, Laufen und Umsehen stufenlos, Ducken, Lampe, Zielen und Schießen mit Vibration, Nachladen, Heilen, Werfen, Spiel-Handy, Karte, Dokumente, Entscheidungen, Tastenfeld, Überwachungskameras, Losreißen, Pause, Abstecken im Spiel, Knöpfe neu belegen · ⚠️ nicht mit einem echten Controller geprüft |
+| Touch-Steuerung nach dem Umbau (`tools/touchtest.mjs`, 915×412) | ✅ mit simulierten Berührungen: Menü, Laufen, Umsehen, Lampe, Ducken, Zielen und Schießen, Spiel-Handy, Knopfgrößen, Hochformat-Sperre und Rückkehr |
 | Sichtberechnung (was hinter Wänden liegt, wird nicht gezeichnet) | ✅ 210 Vergleichsbilder an zufälligen Stellen (106 mit geschlossenen Türen in allen zehn Abschnitten, 104 mit offenen in neun): mit und ohne Sichtberechnung kein einziges abweichendes Bild. Gespart wird viel: im Krankenhaus im Schnitt 211 statt 1 078 Zeichenaufrufe, im Hochhaus 510 statt 1 402. |
 | Stimmen von Mine, İlyas, Kowalski, Funk | ✅ gemessen: Sprechtempo 14–16 Zeichen/s, gleiche Lautheit, Tonhöhe passend zur Figur · ⚠️ nicht angehört. Fünf Zeilen fehlen noch (Untertitel vorhanden) |
 | Mund bewegt sich zur Stimme, Stimme kommt vom Ort der Figur | ✅ Pegel und Position geprüft |
@@ -89,6 +89,11 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 | Ausgelieferte Einzeldatei | @@FILE@@ |
 
 ## Behobene Fehler (Auswahl)
+- **Heller Bogen in der Luft:** Der Lichtkegel der Taschenlampe wurde an Decke und Wänden hart abgeschnitten, die Schnittlinie leuchtete als Bogen. Er läuft davor jetzt weich aus.
+- **Kleinzeug ohne Kontaktschatten:** Beim Einsparen von Zeichenarbeit fielen herumliegende Kleinteile aus der Umgebungsverdeckung, weil nur die Lage des ersten Stücks geprüft wurde. Vor der Auslieferung gefunden und behoben.
+- **Volle Tasche verdeckte Fundstücke:** Konnte Sami kein weiteres Erste-Hilfe-Set tragen, blieb es liegen und verdeckte in der Drogerie (4·2) den Zettel daneben. Solche Dinge treten jetzt zurück, und genaues Anvisieren zählt mehr als Nähe. Aufgefallen ist das erst im Gesamtdurchlauf mit voller Tasche.
+- **Ein kurzer Tipp auf „Zielen“ rastete am Handy nicht ein, wenn das Bild gerade ruckelte.** Gemessen wurde der Zeitpunkt der Verarbeitung statt der Berührung. Dasselbe galt für den Doppeltipp zum Umdrehen.
+- **Titelbild im Handyformat abgeschnitten:** Seit das Menü neun Punkte hat, lag „NO WAY OUT“ oberhalb des Bildes. In niedrigen Fenstern ist das Menü jetzt zweispaltig.
 - **Esc im Pausenmenü setzte das Spiel fort und pausierte es im selben Moment wieder.** Danach war der Mauszeiger eingefangen, obwohl das Menü offen war. Derselbe Tastendruck zählt jetzt nur noch einmal, und ein zu spät eingefangener Zeiger wird im Menü sofort freigegeben.
 - **Heller Spalt über Außentüren** (Kapitel 5): Über der Haustür Nr. 17 und der Apotheke fehlte die Wand bis zum Dach. Mit dem neuen Himmel dahinter fiel das auf.
 - **Pumpwerk (2·2) war ohne Unverwundbarkeit deutlich schwerer als alle anderen Abschnitte.** Vor dem Becken liegen jetzt ein Verbandskasten und Munition, auf „Mittel“ kommen bei der Flucht drei statt fünf Verfolger aus dem Wasser. Bei fast leerem Magazin schicken Institut und Pumpwerk noch weniger Gegner.

@@ -305,10 +305,14 @@ export class Player {
       if (dot < (d < 0.8 ? 0.3 : minDot)) return;
       // Möbel versperren den Griff nicht (z. B. ein Gerät auf einem hohen Schrank schräg von der Seite)
       if (!level.grid.losReach(eye.x, eye.z, pos.x, pos.z, obj.ignoreCells)) return;
-      const score = dot * 2 - d * 0.6 + bonus;
+      const score = dot * 3.2 - d * 0.6 + bonus;   // genaues Anvisieren zählt mehr als Nähe
       if (score > bestScore) { bestScore = score; best = obj; }
     };
-    for (const ia of level.interacts) { if (!ia.enabled || ia.enabled()) consider(ia, ia.pos, ia.radius); }
+    for (const ia of level.interacts) {
+      if (ia.enabled && !ia.enabled()) continue;
+      // Heilmittel, für die kein Platz mehr ist, bleiben liegen und dürfen anderes daneben nicht verdecken
+      consider(ia, ia.pos, ia.radius, ia.item && !game.inventory.canAdd(ia.item.type) ? -1 : 0);
+    }
     for (const d of level.doors) {
       // Aufzüge und Rolltore steuert das Spiel. Solange sie verriegelt sind, kann Sami sie aber ansehen
       // (Grund wird angezeigt) und mit der passenden Karte öffnen.

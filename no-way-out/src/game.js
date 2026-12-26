@@ -15,6 +15,7 @@ import { TouchControls } from './ui/touch.js';
 import { PhoneUI } from './ui/phoneui.js';
 import { FX } from './render/fx.js';
 import { FlashBeam } from './render/beam.js';
+import { TitleScene } from './render/title.js';
 import { chapterAudio } from './systems/samples.js';
 import { AudioEngine } from './systems/audio.js';
 import { Phone } from './systems/phone.js';
@@ -160,6 +161,8 @@ export class Game {
     // Auch ein Knopfdruck am Controller schaltet den Ton frei (sofern der Browser das erlaubt)
     this.input.onPadButton = () => { if (!this.audio.ready) this.audio.init(); this.audio.unlock(); };
     window.NWO = this;
+    // Lebendiges Titelbild nur am PC; Testläufe (debug) und Touch-Geräte starten mit dem schlichten Hintergrund
+    if (!IS_TOUCH && !forceTouch && !this.debug) { this.title = new TitleScene(this); setTimeout(() => this.title.prepare(), 60); }
     this.last = performance.now();
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
@@ -807,6 +810,7 @@ export class Game {
     // Wucht eines Treffers: das Bild hält für einen Wimpernschlag fast an
     if (this.stopT > 0) { this.stopT -= dt; dt *= 0.08; }
     try { this.update(dt); } catch (e) { console.error(e); if (this.debug) this.hud.toast('Fehler: ' + e.message); }
+    if (this.title) this.titleOn = this.title.tick(dt, this.mode === 'menu' && !this.level);
     // Hinter dem Ladebildschirm nicht zeichnen: Das würde halbfertige Shader sofort erzwingen und alles aufhalten
     if (this.mode !== 'loading' || !this.menu.loadingEl.classList.contains('show')) this.render(dt);
     // nur im laufenden Spiel nachregeln (Ladepausen und Menüs verfälschen die Bildrate)
@@ -955,7 +959,8 @@ export class Game {
     // Beim Zielen leicht heranzoomen
     if (this.weapon) { const fov = this.settings.fov - this.weapon.aimT * 9; if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); } }
     if (!this.level) {
-      this.renderer.render(this.menuScene || this.scene, this.camera, null, null, dt);
+      this.renderer.level = null; const T = this.titleOn && this.mode === 'menu' ? this.title : null;
+      if (T) this.renderer.render(T.scene, T.camera, null, null, dt); else this.renderer.render(this.scene, this.camera, null, null, dt);
       return;
     }
     const cam = this.camView ? this.secCam : this.camera;

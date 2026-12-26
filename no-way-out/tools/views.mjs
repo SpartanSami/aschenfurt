@@ -21,7 +21,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const W = parseInt(process.env.W || '800', 10), H = parseInt(process.env.H || '450', 10);
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const Q = process.env.Q || 'low';
-await page.addInitScript((q) => { try { localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q })); } catch (e) {} }, Q);
+await page.addInitScript((q) => { try { localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q, v2: true })); } catch (e) {} }, Q);
 const logs = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message + '\n' + e.stack));

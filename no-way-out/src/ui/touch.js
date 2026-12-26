@@ -100,7 +100,7 @@ export class TouchControls {
       e.preventDefault(); e.stopPropagation();
       if (id !== null) return;
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* */ }
-      id = e.pointerId; lx = e.clientX; ly = e.clientY; downT = performance.now();
+      id = e.pointerId; lx = e.clientX; ly = e.clientY; downT = e.timeStamp;   // Zeitpunkt der Berührung, nicht der Verarbeitung: bei Rucklern bleibt ein Tipp ein Tipp
       this.game.audio.unlock && this.game.audio.unlock();
       const a = this._roleAction(role);
       drag = false;
@@ -125,7 +125,7 @@ export class TouchControls {
       if (id === null || (e && e.pointerId !== undefined && e.pointerId !== id)) return;
       id = null;
       if (held === 'aim') {
-        const tap = performance.now() - downT < 280;
+        const tap = (e ? e.timeStamp : performance.now()) - downT < 280;
         if (wasLatched) { this.aimLatched = false; this.t.buttons.delete('aim'); }
         else if (tap) this.aimLatched = true;
         else this.t.buttons.delete('aim');
@@ -174,7 +174,7 @@ export class TouchControls {
     let lastTap = 0, tapX = 0, tapY = 0;
     zone.addEventListener('pointerdown', (e) => {
       if (id !== null) return;
-      e.preventDefault(); id = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; downT = performance.now(); moved = 0;
+      e.preventDefault(); id = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; downT = e.timeStamp; moved = 0;
       try { zone.setPointerCapture(id); } catch (err) { /* */ }
     });
     zone.addEventListener('pointermove', (e) => {
@@ -189,7 +189,7 @@ export class TouchControls {
       if (e.pointerId !== id) return;
       id = null;
       // Doppeltipp (zwei kurze Tipper an fast derselben Stelle) = schnelle Wende
-      const now = performance.now();
+      const now = e.timeStamp;
       if (e.type === 'pointerup' && now - downT < 220 && moved < 14) {
         if (now - lastTap < 340 && Math.hypot(sx - tapX, sy - tapY) < 70) { this.t.pending.add('turn'); lastTap = 0; }
         else { lastTap = now; tapX = sx; tapY = sy; }

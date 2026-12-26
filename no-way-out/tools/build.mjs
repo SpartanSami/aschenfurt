@@ -56,13 +56,21 @@ if (fs.existsSync(tdir)) {
   for (const f of fs.readdirSync(tdir).filter((f) => f.endsWith('.webp'))) map[f.replace(/\.webp$/, '')] = fs.readFileSync(path.join(tdir, f)).toString('base64');
   if (Object.keys(map).length) texs = `<script>window.NWO_TEX=${JSON.stringify(map)};</script>`;
 }
+// Standbilder für Ladebild und Kapitelauswahl
+let pic = '';
+const bdir = path.join(root, 'assets/bilder');
+if (fs.existsSync(bdir)) {
+  const map = {};
+  for (const f of fs.readdirSync(bdir).filter((f) => f.endsWith('.webp'))) map[f.replace(/\.webp$/, '')] = fs.readFileSync(path.join(bdir, f)).toString('base64');
+  if (Object.keys(map).length) pic = `<script>window.NWO_PIC=${JSON.stringify(map)};</script>`;
+}
 let mdl = '';
 if (fs.existsSync(path.join(root, 'assets/models.bin'))) mdl = `<script>window.NWO_MDL="${fs.readFileSync(path.join(root, 'assets/models.bin')).toString('base64')}";</script>`;
 const single = html
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>${css}</style>`)
-  .replace('<script src="dist/game.js"></script>', () => `${voice}${sfx}${texs}${mdl}<script>${js.replace(/<\/script>/gi, () => '<\\/script>')}</script>`);
+  .replace('<script src="dist/game.js"></script>', () => `${voice}${sfx}${texs}${pic}${mdl}<script>${js.replace(/<\/script>/gi, () => '<\\/script>')}</script>`);
 // Prüfen, dass der Code unverändert in der Einzeldatei steckt
 if (!single.includes(js.replace(/<\/script>/gi, () => '<\\/script>'))) throw new Error('Einzeldatei: eingebetteter Code weicht vom Bundle ab');
-if ((single.match(/<\/script>/gi) || []).length !== 1 + (voice ? 1 : 0) + (sfx ? 1 : 0) + (texs ? 1 : 0) + (mdl ? 1 : 0)) throw new Error('Einzeldatei: unerwartete </script>-Anzahl');
+if ((single.match(/<\/script>/gi) || []).length !== 1 + (voice ? 1 : 0) + (sfx ? 1 : 0) + (texs ? 1 : 0) + (pic ? 1 : 0) + (mdl ? 1 : 0)) throw new Error('Einzeldatei: unerwartete </script>-Anzahl');
 fs.writeFileSync(path.join(root, 'NoWayOut.html'), single);
 console.log('Einzeldatei:', (fs.statSync(path.join(root, 'NoWayOut.html')).size / 1024 / 1024).toFixed(2), 'MB');

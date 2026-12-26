@@ -7,7 +7,7 @@ const P = { ch1: [[12, 15.5, -1.57], [30, 15.5, 1.57]], ch1b: [null], ch2: [[27,
 const list = (process.argv[3] || Object.keys(P).join(',')).split(','), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 const srv = http.createServer((a, r) => { const p = path.join(root, decodeURIComponent(a.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }); await new Promise((r) => srv.listen(0, r));
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 192, height: 108 } });
-await pg.addInitScript((s) => { localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: s })); window.requestAnimationFrame = () => 0; }, q);   // nur auf Abruf zeichnen
+await pg.addInitScript((s) => { localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: s, v2: true })); window.requestAnimationFrame = () => 0; }, q);   // nur auf Abruf zeichnen
 await pg.goto(`http://localhost:${srv.address().port}/index.html?debug`); await pg.waitForFunction(() => window.NWO, null, { polling: 100 });
 for (const ch of list) {
   const r = await pg.evaluate(async ([c, pos]) => {

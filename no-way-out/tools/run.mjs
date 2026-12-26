@@ -10,7 +10,7 @@ const srv = http.createServer((req, res) => { const p = path.join(root, decodeUR
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: +W, height: +H } });
 const errs = []; page.on('pageerror', (e) => errs.push('PAGE ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 250)); });
-await page.addInitScript((q) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q })), process.env.Q || 'low');
+await page.addInitScript((q) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: q, v2: true })), process.env.Q || 'low');
 await page.goto(`http://localhost:${srv.address().port}/index.html?debug`);
 await page.waitForTimeout(700);
 await page.evaluate((c) => { window.NWO.noAutoPause = true; window.NWO.renderer.noAdapt = true; window.NWO.startChapter(c); }, ch);

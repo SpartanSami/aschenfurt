@@ -32,6 +32,8 @@ export const OUTFITS = {
   mannequin: { top: ['cloth', { color: '#3a3f5a', dirt: 1 }], bottom: ['cloth', { color: '#2a2a2e', dirt: 1 }], human: true },
   mannequin2: { top: ['cloth', { color: '#8a2a3a', dirt: 1 }], bottom: ['cloth', { color: '#c8c0b0', dirt: 1 }], human: true },
   mannequin3: { top: ['cloth', { color: '#d8d4c8', pattern: true, dirt: 1 }], bottom: ['cloth', { color: '#3a4a5a', dirt: 1 }], human: true, coat: true },
+  // Sami auf dem Titelbild: Klinikkleidung, deren Ärmel auch im Spiel zu sehen sind
+  sami: { top: ['cloth', { color: '#8fb0c4', pattern: true, dirt: 9 }], bottom: ['cloth', { color: '#6f8ea2', dirt: 12 }], human: true },
   // Begleiter
   mine: { top: ['cloth', { color: '#6e2a34', dirt: 2 }], bottom: ['cloth', { color: '#27303c', dirt: 2 }], over: ['cloth', { color: '#cfd4d2', dirt: 6, blood: 1 }], kit: 'arzt', human: true },
   ilyas: { top: ['cloth', { color: '#33414f', dirt: 5 }], bottom: ['cloth', { color: '#2a2a30', dirt: 4 }], over: ['cloth', { color: '#b8541c', dirt: 7 }], kit: 'warnweste', human: true },
@@ -102,11 +104,11 @@ export class Humanoid {
     const irisM = mat(zombie ? 'iris_z' : 'iris_h', () => new THREE.MeshStandardMaterial({ color: zombie ? 0x6d6f5e : 0x2a1a10, roughness: 0.2 }));
     const whiteM = zombie ? zEye : mat('eye_h', () => new THREE.MeshStandardMaterial({ color: 0xa9a298, roughness: 0.15 }));
     const hairD = mat('hairD' + (o.hair || 0x1a1410), () => new THREE.MeshStandardMaterial({ color: o.hair || 0x1a1410, roughness: 0.7, vertexColors: true, side: THREE.DoubleSide }));
-    this.root = new THREE.Group();
+    this.root = new THREE.Group(); this.fein = [];   // Kleinteile im Gesicht: aus der Ferne nicht zu sehen und dann ausgeblendet
     this.body = new THREE.Group(); this.root.add(this.body);
     this.body.scale.setScalar(s);
     const J = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-    const M = (parent, geo, m, shadow = true) => { const q = new THREE.Mesh(geo, m); q.castShadow = shadow; q.receiveShadow = true; parent.add(q); return q; };
+    const M = (parent, geo, m, shadow = true) => { const q = new THREE.Mesh(geo, m); q.castShadow = shadow; q.receiveShadow = true; if (!shadow) { q.userData.fein = true; this.fein.push(q); } parent.add(q); return q; };
     this.hips = J(this.body, 0, 0.95, 0);
     M(this.hips, A.pelvisGeo(seed), bottom);
     this.spine = J(this.hips, 0, 0.08, 0);
@@ -148,7 +150,7 @@ export class Humanoid {
     M(this.shR, A.limbGeo('upperarm', 0.3, armCloth && !o.tornSleeve ? { cloth: 1, seed: seed + 3 } : {}), o.tornSleeve ? skin : armMat);
     this.elL = J(this.shL, 0, -0.3, 0); this.elR = J(this.shR, 0, -0.3, 0);
     // lange Ärmel reichen bei Mantel, Uniform und Anzug bis zum Handgelenk
-    const longS = outfit.coat || /security|soldier|suit|hazmat|mine|ilyas/.test(o.outfit || '');
+    const longS = outfit.coat || /security|soldier|suit|hazmat|mine|ilyas|sami/.test(o.outfit || '');
     for (const [el, side] of [[this.elL, -1], [this.elR, 1]]) {
       M(el, A.limbGeo('forearm', 0.27, {}), skin);
       if (longS && !(side === 1 && o.tornSleeve)) M(el, A.limbGeo('forearm', 0.27, { cloth: 1, wide: 1.12, until: 0.86, bend: 0.1, seed: side + 2 }), sleeve);

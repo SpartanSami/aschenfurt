@@ -109,15 +109,25 @@ let paneMat = null;
 // Glasscheibe mit Blick auf die Stadt (Wohnungsfenster)
 export function cityPaneMat() { if (!paneMat) { paneMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT_PANE, fragmentShader: FRAG, defines: { ...DEF, STEPS: 8, OCT: 2, GLASS: 1 } }); paneMat.name = 'citypane'; } return paneMat; }
 
+// Himmelskuppel mit der Stadt; die Stufe bestimmt, wie weit die Strahlen laufen und wie fein die Wolken sind
+export function cityDome(quality) {
+  const q = { low: [8, 2], medium: [11, 3], high: [16, 4], ultra: [20, 4] }[quality] || [11, 3];
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT_DOME, fragmentShader: FRAG, defines: { ...DEF, STEPS: q[0], OCT: q[1] }, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), mat); dome.frustumCulled = false; dome.renderOrder = 60; dome.name = 'skyline'; return dome;
+}
+// Aufbau der Stadt: Straßenhöhe, Fluss, freie Fläche, drei Großbrände [Winkel, Entfernung, Stärke] um cx/cz, Suchscheinwerfer
+export function setCity(o) {
+  U.uStreet.value = o.street ?? 0; U.uDim.value = o.dim ?? 1; U.uRiver.value.set(...(o.river || [1e6, 1e6])); U.uHole.value.set(...o.hole);
+  (o.fires || [[0.5, 150, 1], [2.6, 210, 0.9], [4.4, 120, 0.8]]).forEach(([az, r, w], i) => U.uFire.value[i].set(o.cx + Math.sin(az) * r, (o.street ?? 0) + 6, o.cz + Math.cos(az) * r, w));
+  const b = o.beam || [3.0, 260]; U.uBeam.value.set(o.cx + Math.sin(b[0]) * b[1], o.street ?? 0, o.cz + Math.cos(b[0]) * b[1]);
+}
+export const CITY = U;
+
 export class Skyline {
   constructor(level, o = {}) {
     this.level = level; this.o = o; const g = level.grid; this.game = level.game;
-    const q = { low: [8, 2], medium: [11, 3], high: [16, 4], ultra: [20, 4] }[this.game.settings.quality] || [11, 3];
-    U.uStreet.value = o.street ?? 0; U.uDim.value = o.dim ?? 1; U.uRiver.value.set(...(o.river || [1e6, 1e6])); const m = o.margin ?? 4; U.uHole.value.set(...(o.hole || [-m, -m, g.w + m, g.h + m]));
-    const cx = g.w / 2, cz = g.h / 2; (o.fires || [[0.5, 150, 1], [2.6, 210, 0.9], [4.4, 120, 0.8]]).forEach(([az, r, w], i) => U.uFire.value[i].set(cx + Math.sin(az) * r, (o.street ?? 0) + 6, cz + Math.cos(az) * r, w));
-    const b = o.beam || [3.0, 260]; U.uBeam.value.set(cx + Math.sin(b[0]) * b[1], o.street ?? 0, cz + Math.cos(b[0]) * b[1]);
-    const mat = this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT_DOME, fragmentShader: FRAG, defines: { ...DEF, STEPS: q[0], OCT: q[1] }, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth });
-    const dome = this.dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), mat); dome.frustumCulled = false; dome.renderOrder = 60; dome.name = 'skyline'; level.root.add(dome);
+    const m = o.margin ?? 4; setCity({ ...o, hole: o.hole || [-m, -m, g.w + m, g.h + m], cx: g.w / 2, cz: g.h / 2 });
+    this.dome = cityDome(this.game.settings.quality); this.mat = this.dome.material; level.root.add(this.dome);
     this.next = 14; this.flash = 0;
   }
   // Wetterleuchten: hellt Wolken, Fassaden und (im Freien) die Szene kurz auf

@@ -15,7 +15,7 @@ const srv = http.createServer((req, res) => { const p = path.join(root, decodeUR
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
 await page.addInitScript(() => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: 'low', difficulty: 'normal' })));
-await page.addInitScript(() => window.addEventListener('unhandledrejection', (e) => console.error('UNHANDLED ' + (e.reason && e.reason.stack || e.reason))));
+await page.addInitScript(() => window.addEventListener('unhandledrejection', (e) => e.reason?.name !== 'Cancelled' && console.error('UNHANDLED ' + (e.reason && e.reason.stack || e.reason))));
 const errs = [];
 page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); if (m.text().startsWith('[AUTO]')) console.log(m.text()); });
@@ -123,8 +123,8 @@ await page.evaluate(() => {
     if (best && w.has && (w.mag > 0 || w.reserve > 0) && !p.heal) {
       A._react = (A._react || 0) + 1 / 30;
       if (bd < 3.2 || (w.reloadT > 0 && bd < 5)) gm.input.keys.add('KeyS'); else gm.input.keys.delete('KeyS');   // rückwärts Abstand halten, vor allem beim Nachladen
-      const tx = best.pos.x, ty = best.pos.y + (best.type.crawl ? 0.3 : bd < 5.5 ? 1.58 : 1.25), tz = best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);
-      p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + e; p.pitch = Math.atan2(ty - (p.pos.y + p.eyeHeight), bd) + e * 0.6;
+      const kopf = bd < 7 && best.model.head ? best.model.head.children[0].getWorldPosition(best.pos.clone()) : null, tx = kopf ? kopf.x : best.pos.x, ty = kopf ? kopf.y : best.pos.y + (best.type.crawl ? 0.3 : 1.15), tz = kopf ? kopf.z : best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);   // nah auf den Kopf, weit auf die Brust, mit Zittern
+      p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + e; p.pitch = Math.atan2(ty - (p.pos.y + p.eyeHeight), Math.hypot(tx - p.pos.x, tz - p.pos.z)) + e * 0.6;
       gm.input.keys.add('AimHold'); w.aimT = Math.min(1, A._react * 3);
       if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true);
         // Steht etwas dazwischen (Geländer, Kiste, Pfeiler), wartet ein Mensch mit dem Schuss
@@ -171,6 +171,7 @@ await page.evaluate(() => {
     const gm = g();
     const ia = gm.level.interacts.find((o) => o.id === id && (!o.enabled || o.enabled()));
     if (!ia) { A.log('Interaktion nicht verfügbar:', id); return false; }
+    if (ia.item && !gm.inventory.canAdd(ia.item.type)) return true;   // Tasche voll: liegen lassen
     const d = Math.hypot(ia.pos.x - gm.player.pos.x, ia.pos.z - gm.player.pos.z);
     // Liegt ein anderer Gegenstand im Blick davor, nimmt ihn auch ein Mensch zuerst (bis zu drei Versuche)
     let t = null;
@@ -201,7 +202,7 @@ async function runChapter(ch, first = true) {
   if (!route) { console.log('Keine Route für', ch); return false; }
   console.log(`\n=== ${ch} ===`);
   const snapFile = path.join(root, 'tools/out', `snap_${ch}.json`), snaps = fs.existsSync(snapFile) ? JSON.parse(fs.readFileSync(snapFile, 'utf8')) : {}; let from = 0, lastSnap = '';
-  if (AB) { from = Math.max(0, ...Object.keys(snaps).map(Number).filter((n) => n <= AB)); console.log('ab Schritt', from); }
+  if (AB && first) { from = Math.max(0, ...Object.keys(snaps).map(Number).filter((n) => n <= AB)); console.log('ab Schritt', from); }
   if (from) await page.evaluate((s) => { window.NWO.audio.init(); window.NWO.restore(s); }, snaps[from]);
   else if (!SEQ || first) await page.evaluate((c) => { window.NWO.startChapter(c); }, ch);
   await page.waitForFunction((c) => window.NWO.mode === 'play' && window.NWO.chapter && window.NWO.chapter.id === c, ch, { timeout: 90000 });
@@ -227,7 +228,7 @@ async function runChapter(ch, first = true) {
   return ok;
 }
 
-const list = which === 'all' ? Object.keys(ROUTES) : [which];
+const list = which === 'all' ? Object.keys(ROUTES) : which.split(',');
 let allOk = true;
 for (const [i, ch] of list.entries()) { const ok = await runChapter(ch, i === 0); allOk = allOk && ok; if (!ok && SEQ) break; }
 if (TIMES.length > 1) console.log('Spielzeit Autopilot gesamt:', TIMES.reduce((a, t) => a + t[1], 0).toFixed(1), 'min');

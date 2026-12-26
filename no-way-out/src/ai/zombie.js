@@ -341,7 +341,9 @@ export class Zombie {
     m.lookYaw = lookYaw;
     // Animations-LOD: weit entfernte Zombies (über 24 m) werden nur jedes dritte Bild animiert
     const groan = (m._groanFlash = Math.max(0, (m._groanFlash || 0) - dt)) > 0.2;
-    const cam = this.game.camera.position, far = (this.pos.x - cam.x) ** 2 + (this.pos.z - cam.z) ** 2 > 24 * 24;
+    const cam = this.game.camera.position, d2 = (this.pos.x - cam.x) ** 2 + (this.pos.z - cam.z) ** 2, far = d2 > 24 * 24;
+    // Mund und Zähne sieht man ab 15 m nicht mehr (die Augen bleiben, sie glimmen auch aus der Ferne)
+    if (m.fein && (d2 < 225) !== this._nah) { this._nah = d2 < 225; for (let i = 1; i < m.fein.length; i++) m.fein[i].visible = this._nah; }
     this._animAcc = (this._animAcc || 0) + dt;
     this._animTick = ((this._animTick || 0) + 1) % 3;
     if (!far || this._animTick === 0) { m.update(this._animAcc, { alertGroan: groan }); this._animAcc = 0; }

@@ -74,6 +74,8 @@ no-way-out/
 - **Himmel und Stadt** (`world/skyline.js`): Eine Kuppel um den Spieler, deren Shader die Stadt per Strahlverfolgung über ein Häuserraster zeichnet: Fassaden mit einzelnen Fenstern, Brände, Rauchsäulen, Wolken, Wetterleuchten, Suchscheinwerfer und auf Wunsch einen Fluss, der alles spiegelt. Weil echte Strahlen von der Kamera ausgehen, stimmt die Perspektive beim Gehen. Bereiche mit eigenem Level (`hole`) bleiben frei. Eingesetzt im Hochhaus und im Finale.
 - **Regen auf der Linse:** Nur draußen im Regen und nur am PC ab „Mittel“. Der Schluss-Shader setzt Tropfen, bricht das Bild darin und lässt sie verdunsten; einzelne laufen langsam herunter.
 - **Ladebildschirm mit Vorarbeit** (`game._warmUp()`): Am PC werden alle Shader (Taschenlampe an und aus) schon beim Laden übersetzt und die Texturen hochgeladen. Sonst würde das Spiel beim ersten Blick in jeden neuen Raum kurz stocken. Im Debug-Modus und auf Touch-Geräten entfällt der Schritt.
+- **Titelbild** (`render/title.js`, nur PC): kleine eigene Szene aus dem Stadthimmel, einem Dach, Regen und einer Figur. Ihre Shader werden im Hintergrund übersetzt; erst danach blendet das Menü vom schlichten Hintergrund um. Braucht ein Bild im Schnitt länger als 75 ms, schaltet sich das Titelbild von selbst wieder ab.
+- **Standbilder** (`assets/bilder/<abschnitt>.webp`): Aufnahmen aus dem Spiel für Ladebild und Kapitelauswahl. In der Einzeldatei liegen sie als `window.NWO_PIC`.
 - **Bildqualität:** Niedrig, Mittel, Hoch (Standard am PC) und Ultra unterscheiden sich in Schattenauflösung, Lichtanzahl, Kantenglättung, Umgebungsverdeckung, Spiegelung und Dichte der Raumdetails.
 
 ### Oberflächen und Modelle

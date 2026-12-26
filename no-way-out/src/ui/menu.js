@@ -19,12 +19,25 @@ const DEATH_LINES = [
   'Ein geschlossener Weg ist besser als keiner.',
 ];
 
+// Standbild eines Abschnitts (Ladebild, Kapitelauswahl): eingebettet als window.NWO_PIC oder aus assets/bilder
+const pics = new Map();
+function stillUrl(id) {
+  if (!pics.has(id)) {
+    const emb = window.NWO_PIC;
+    if (emb && !emb[id]) pics.set(id, null);
+    else if (emb) { const b = atob(emb[id]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); pics.set(id, URL.createObjectURL(new Blob([u], { type: 'image/webp' }))); delete emb[id]; }
+    else pics.set(id, `assets/bilder/${id}.webp`);
+  }
+  return pics.get(id);
+}
+const stillCss = (id) => { const u = stillUrl(id); return u ? `background-image:url('${u}')` : ''; };
+
 export class Menu {
   constructor(game, root) {
     this.game = game;
     this.root = h('<div class="menu"></div>');
     root.appendChild(this.root);
-    this.loadingEl = h('<div class="loading"><div class="ld"><div class="ld-ch"></div><div class="ld-name"></div><div class="ld-tag"></div><div class="ld-bar"><i></i></div><div class="ld-step">Lädt …</div><div class="ld-tip"></div></div></div>');
+    this.loadingEl = h('<div class="loading"><div class="ld-pic"></div><div class="ld"><div class="ld-ch"></div><div class="ld-name"></div><div class="ld-tag"></div><div class="ld-bar"><i></i></div><div class="ld-step">Lädt …</div><div class="ld-tip"></div></div></div>');
     root.appendChild(this.loadingEl);
     this.screen = null;
     window.addEventListener('keydown', (e) => this._keyMenu(e));
@@ -37,6 +50,7 @@ export class Menu {
     if (b) {
       const i = ch ? CHAPTER_ORDER.indexOf(ch.id.slice(0, 3)) : -1;
       q('ld-ch').textContent = i >= 0 ? `KAPITEL ${i + 1}` : ''; q('ld-name').textContent = ch ? ch.partName || ch.name : ''; q('ld-tag').textContent = ch ? ch.tagline || '' : '';
+      const pic = q('ld-pic'); pic.style.cssText = ch ? stillCss(ch.id) : '';
       const tips = LOAD_TIPS(this.game), n = this._tip = ((this._tip ?? Math.floor(Math.random() * tips.length)) + 1) % tips.length;
       q('ld-tip').innerHTML = tips[n]; this.loadStep('Lädt …', 0.04);
     }
@@ -229,7 +243,7 @@ export class Menu {
       const part = /\d([b-z])$/.exec(id);   // ch2b = Kapitel 2, Teil 2 · ch2c = Teil 3
       const num = String(CHAPTER_ORDER.indexOf(part ? id.slice(0, -1) : id) + 1) + (part ? '·' + (part[1].charCodeAt(0) - 96) : '');
       const name = ch.part ? `${ch.name} – ${ch.partName}` : ch.name;
-      return `<button class="chap" data-c="${id}" ${ok ? '' : 'disabled'}><span>${num}</span><b>${ok ? name : '— gesperrt —'}</b><small>${ok ? ch.tagline || '' : 'Erreiche diesen Abschnitt im Spiel'}</small></button>`;
+      return `<button class="chap" data-c="${id}" ${ok ? '' : 'disabled'}><i class="pic" style="${ok ? stillCss(id) : ''}"><span>${num}</span></i><b>${ok ? name : '— gesperrt —'}</b><small>${ok ? ch.tagline || '' : 'Erreiche diesen Abschnitt im Spiel'}</small></button>`;
     }).join('')}</div><div class="row"><button data-a="back">Zurück</button></div></div>`);
     el.addEventListener('click', (e) => {
       const c = e.target.closest('.chap'); if (c && !c.disabled) { g.startChapter(c.dataset.c); return; }

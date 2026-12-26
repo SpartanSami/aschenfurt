@@ -28,11 +28,18 @@ class DualRenderPass extends Pass {
 // Umgebungsverdeckung (Qualität „Hoch“): dunkelt Ecken, Fugen und Kontaktstellen ab. Durchsichtige und leuchtende
 // Dinge (Glas, Lichtkegel, Staub, Lichtpunkte) werden dabei ausgeblendet, sonst entstünden dunkle Ränder um sie.
 class AOPass extends GTAOPass {
+  // Dieser Durchgang zeichnet die Welt ein zweites Mal. Was weiter als 28 m weg ist (dort liegt Nebel) oder winzig ist
+  // (Augen, Zähne), entfällt deshalb.
   _overrideVisibility() {
-    const cache = this._visibilityCache;
+    const cache = this._visibilityCache, cam = this.camera.matrixWorld.elements, c = this._c || (this._c = new THREE.Vector3());
     this.scene.traverse((o) => {
       if (!o.visible) return;
       const m = o.material;
+      if (o.isMesh && o.frustumCulled) {
+        const h = o.isInstancedMesh ? o : o.geometry; if (!h.boundingSphere) h.computeBoundingSphere();   // Mehrfach-Objekte: Kugel um alle Stücke
+        c.copy(h.boundingSphere.center).applyMatrix4(o.matrixWorld);
+        if (o.userData.fein || Math.hypot(c.x - cam[12], c.y - cam[13], c.z - cam[14]) - h.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 28) { o.visible = false; cache.push(o); return; }
+      }
       if (o.isPoints || o.isLine || o.isSprite || (o.isMesh && m && !Array.isArray(m) && (m.transparent || m.blending === THREE.AdditiveBlending || m.isShaderMaterial))) { o.visible = false; cache.push(o); }
     });
   }

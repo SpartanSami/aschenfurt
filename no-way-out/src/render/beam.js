@@ -1,9 +1,11 @@
 // Sichtbarer Lichtkegel der Taschenlampe:
 //  • Schwebstaub, der nur dort aufleuchtet, wo der Strahl ihn trifft (Rechnung komplett auf der Grafikkarte),
-//  • ein schwacher Lichtschaft, der an der ersten Wand in Strahlrichtung endet.
+//  • ein schwacher Dunst im Strahl, der an der ersten Wand endet.
 // Die Strahllänge wird pro Bild per Gitter-Strahltest bestimmt, damit Staub und Schaft nicht durch Wände leuchten.
 import * as THREE from 'three';
 import { F } from '../world/grid.js';
+import { GRID_UNIFORMS } from './materials.js';
+import { IS_TOUCH } from '../core/config.js';
 
 const BOX = 8;           // Kantenlänge des Staubwürfels um die Kamera (m)
 const MAXLEN = 14;       // maximale Strahllänge (m)
@@ -65,31 +67,31 @@ export class FlashBeam {
     this.dust.frustumCulled = false;
     this.dust.renderOrder = 5;
 
-    // Lichtschaft: offener Kegel, Spitze im Ursprung, öffnet sich entlang +Z (passt zu lookAt)
-    const cg = new THREE.ConeGeometry(1, 1, 28, 6, true);
+    // Lichtschaft: Dunst im Strahl. Gezeichnet wird die Rückseite eines geschlossenen Kegels (Spitze im Ursprung, öffnet sich
+    // entlang +Z); für jeden Bildpunkt wird das gestreute Licht entlang des Blickstrahls aufsummiert, bis zur ersten Wand,
+    // zum Boden oder zur Decke. So gibt es keine sichtbare Hülle und keine hellen Kanten.
+    const cg = new THREE.ConeGeometry(1, 1, 28, 1, false);
     cg.rotateX(-Math.PI / 2); cg.translate(0, 0, 0.5);
-    this.shaftU = { uOn: { value: 0 }, uColor: this.uniforms.uColor };
+    this.shaftU = { uOn: { value: 0 }, uColor: this.uniforms.uColor, uPos: this.uniforms.uFlashPos, uDir: this.uniforms.uFlashDir, uLen: this.uniforms.uLen,
+      uFC: { value: new THREE.Vector2(-99, 99) }, uGridTex: GRID_UNIFORMS.uGridTex, uGridSize: GRID_UNIFORMS.uGridSize };
     this.shaft = new THREE.Mesh(cg, new THREE.ShaderMaterial({
-      uniforms: this.shaftU,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: /* glsl */`
-        varying float vAx; varying vec3 vN; varying vec3 vV; varying vec3 vD;
-        void main(){
-          vAx = position.z; vD = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
-          gl_Position = projectionMatrix * mv;
-        }`,
+      uniforms: this.shaftU, defines: { STEPS: IS_TOUCH ? 6 : 10 },
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */`
-        uniform float uOn; uniform vec3 uColor; varying float vAx; varying vec3 vN; varying vec3 vV; varying vec3 vD;
+        uniform float uOn, uLen; uniform vec3 uColor, uPos, uDir; uniform vec2 uFC, uGridSize; uniform sampler2D uGridTex; varying vec3 vW;
         void main(){
-          // Ränder (streifender Blick) weich ausblenden, zur Spitze und zum Ende hin ausblenden
-          float face = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-          float a = uOn * face * pow(1.0 - vAx, 2.2) * smoothstep(0.0, 0.12, vAx) * smoothstep(1.0, 0.7, vAx);
-          // Wer die Lampe selbst hält, blickt fast entlang der Achse: Schein zur Kegelkante weich auslaufen lassen,
-          // sonst steht vor dunklem Himmel eine helle Scheibe
-          a *= smoothstep(0.935, 0.997, dot(-normalize(vV), normalize(vD)));
-          gl_FragColor = vec4(uColor * a * 0.26, 1.0);
+          vec3 o = cameraPosition, r = vW - o; float T = length(r); r /= T;
+          T = min(T, r.y > 0.0 ? (uFC.y - o.y) / max(r.y, 1e-4) : (uFC.x - o.y) / min(r.y, -1e-4));
+          // Versatz je Bildpunkt gegen Streifen, Schritte vorn dichter als hinten
+          float s = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          for (int i = 0; i < STEPS; i++) {
+            float u = (float(i) + j) / float(STEPS); vec3 p = o + r * (T * u * u);
+            if (texture2D(uGridTex, (floor(p.xz) + 0.5) / uGridSize).r > 0.5) break;
+            vec3 v = p - uPos; float d = length(v), al = dot(v, uDir);
+            s += u * smoothstep(0.935, 0.99, al / max(d, 1e-3)) * smoothstep(0.2, 0.9, d) * (1.0 - smoothstep(uLen - 0.8, uLen, al)) / (0.5 + d * d);
+          }
+          gl_FragColor = vec4(uColor * (uOn * s * max(T, 0.0) * 2.0 / float(STEPS) * 0.012), 1.0);
         }`,
     }));
     this.shaft.frustumCulled = false;
@@ -135,5 +137,7 @@ export class FlashBeam {
     s.lookAt(flash.position.x + dir.x, flash.position.y + dir.y, flash.position.z + dir.z);
     s.scale.set(len * this.tanA, len * this.tanA, len);
     this.shaftU.uOn.value = u.uOn.value;
+    // Boden- und Deckenhöhe dort, wo der Strahl gerade am hellsten ist (gut ein Meter vor der Lampe)
+    const lv = this.game.level; if (lv) { const G = lv.grid, t = Math.min(1.4, len * 0.6), cx = Math.floor(flash.position.x + dir.x * t), cz = Math.floor(flash.position.z + dir.z * t); if (G.inb(cx, cz)) { const k = G.idx(cx, cz), fc = this.shaftU.uFC.value, q = Math.min(1, dt * 8); if (fc.x < -50) fc.set(G.floorY[k], G.ceilY[k]); else { fc.x += (G.floorY[k] - fc.x) * q; fc.y += (G.ceilY[k] - fc.y) * q; } } }
   }
 }
