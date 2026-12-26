@@ -5,7 +5,7 @@
 | Kriterium | Unreal Engine 5 | three.js (gewählt) |
 |---|---|---|
 | In der Cloud-Entwicklungsumgebung lauffähig (ohne GPU, ohne Editor) | ✗ | ✓ |
-| Sofort spielbar ohne Installation (Doppelklick, GitHub Pages) | ✗ (Build ≥ mehrere GB) | ✓ (≈ 8 MB inkl. Stimmen) |
+| Sofort spielbar ohne Installation (Doppelklick, GitHub Pages) | ✗ (Build ≥ mehrere GB) | ✓ (rund 30 MB in einer Datei, inkl. Stimmen, Musik und Foto-Oberflächen) |
 | Realistische Beleuchtung | ✓✓ | ✓ (PBR, Schatten, Bloom, eigene Licht-Verdeckung) |
 | Prozedurale Inhalte vollständig im Code testbar | eingeschränkt | ✓ (automatischer Durchspieltest) |
 
@@ -28,9 +28,10 @@ no-way-out/
 │  │                          fx (Partikel, Bildschirm), beam (Lichtkegel mit Schwebstaub),
 │  │                          photo/models (Texturen und Modelle laden), mirror (Bodenspiegelung), shafts
 │  ├─ world/                  grid (Raster, Sichtlinien, A*), leveldef (Level-DSL), level (Aufbau),
-│  │                          batcher (statisches Batching), door, physics, props…props4, propmodels, items,
+│  │                          batcher (statisches Batching), door, physics, props…props5, propmodels, items,
 │  │                          clutter/scatter (automatische Raumdetails, Kleinkram, Ratten),
-│  │                          lift (fahrende Aufzüge), heli, skyline (Stadtsilhouette)
+│  │                          lift (fahrende Aufzüge), heli, vision (was hinter Wänden
+│  │                          liegt, wird nicht gezeichnet), skyline (Himmel, brennende Stadt, Fluss)
 │  ├─ player/                 player (Bewegung, Ausdauer, Verstecken, Heilen …), weapon, fphands/hands (Hände)
 │  ├─ ai/                     zombie (Zustandsmaschine), boss (Koloss), anatomy (Körperformen), humanoid
 │  │                          (Figur + Animation), noise, npc
@@ -43,7 +44,7 @@ no-way-out/
 │     │                       (die b-Dateien sind Teilabschnitte eines Kapitels, index.js legt die Reihenfolge fest)
 │     ├─ story/               documents, endings, voicemanifest (automatisch erzeugt)
 │     └─ zombietypes.js       datengetriebene Gegnertypen
-└─ tools/                     build, playtest (Autopilot), routes, qa, safes (Tresore), padtest (Controller), map, views,
+└─ tools/                     build, playtest (Autopilot), routes, qa, safes (Tresore), padtest (Controller), touchtest (Handy), map, views,
                               photo/models (Texturen und Modelle aufbereiten), voicelines, genvoice, gensfx, credits
 ```
 
@@ -70,6 +71,9 @@ no-way-out/
 
 - **Umgebungsverdeckung und Leuchten:** Ab „Hoch“ rechnet ein GTAO-Durchgang die Kontaktschatten, ab „Mittel“ kommt Leuchten dazu. Der Leucht-Filter verwirft ungültige und extrem helle Bildpunkte, sonst könnte ein einziger Fehler das ganze Bild schwarz färben.
 - **Bodenspiegelung** (`render/mirror.js`): Ab „Hoch“ wird die Szene einmal in halber Auflösung gespiegelt gerendert, aber nur, wenn ein nasser oder glatter Boden im Blick ist. Rauheit und Pfützenmaske bestimmen, wie klar die Spiegelung ist.
+- **Himmel und Stadt** (`world/skyline.js`): Eine Kuppel um den Spieler, deren Shader die Stadt per Strahlverfolgung über ein Häuserraster zeichnet: Fassaden mit einzelnen Fenstern, Brände, Rauchsäulen, Wolken, Wetterleuchten, Suchscheinwerfer und auf Wunsch einen Fluss, der alles spiegelt. Weil echte Strahlen von der Kamera ausgehen, stimmt die Perspektive beim Gehen. Bereiche mit eigenem Level (`hole`) bleiben frei. Eingesetzt im Hochhaus und im Finale.
+- **Regen auf der Linse:** Nur draußen im Regen und nur am PC ab „Mittel“. Der Schluss-Shader setzt Tropfen, bricht das Bild darin und lässt sie verdunsten; einzelne laufen langsam herunter.
+- **Ladebildschirm mit Vorarbeit** (`game._warmUp()`): Am PC werden alle Shader (Taschenlampe an und aus) schon beim Laden übersetzt und die Texturen hochgeladen. Sonst würde das Spiel beim ersten Blick in jeden neuen Raum kurz stocken. Im Debug-Modus und auf Touch-Geräten entfällt der Schritt.
 - **Bildqualität:** Niedrig, Mittel, Hoch (Standard am PC) und Ultra unterscheiden sich in Schattenauflösung, Lichtanzahl, Kantenglättung, Umgebungsverdeckung, Spiegelung und Dichte der Raumdetails.
 
 ### Oberflächen und Modelle
@@ -102,7 +106,7 @@ Bewegung mit Beschleunigung, Head-Bob, Hinken, Schwanken bei Verletzung, Ausdaue
 ### Story-Engine (`systems/story.js`)
 - Kapitel definieren `script: [{ when, if, once, do: async (c) => … }]`. Auslöser sind `start`, `enter:<zone>`, `interact:<id>`, `pickup:<id>`, `unlock:<tür>`, `locked:<tür>`, `read:/closed:<dok>`, `cond` und `restore:<checkpoint>`.
 - Der Kontext `c` bietet unter anderem: `wait`, `lines`, `say`, `msg`, `call`, `pa`, `choice`, `objective`, `fact`, `photo`, `door/unlock/lock/open/close`, `power/lightMode`, `spawn/chase/wake`, `addNpc/npc`, `checkpoint`, `endChapter`, `ending`.
-- **Kapitel und Teilabschnitte:** `CHAPTER_ORDER` enthält die fünf Kapitel (für die Nummerierung), `CHAPTER_SEQ` die vollständige Abfolge mit den Teilabschnitten `ch1b`, `ch2b` und `ch4b` (Kapitelauswahl, Debug-Sprung). Teilabschnitte tragen `part: true` und zeigen beim Wechsel nur eine kurze Ortsangabe.
+- **Kapitel und Teilabschnitte:** `CHAPTER_ORDER` enthält die fünf Kapitel (für die Nummerierung), `CHAPTER_SEQ` die vollständige Abfolge mit den Teilabschnitten `ch1b`, `ch2b`, `ch2c`, `ch3b` und `ch4b` (Kapitelauswahl, Debug-Sprung). Teilabschnitte tragen `part: true` und zeigen beim Wechsel nur eine kurze Ortsangabe.
 - Wartezeiten laufen über die Spielzeit. Beim Laden eines Checkpoints werden laufende Abläufe abgebrochen (Generationszähler).
 
 ### Bedienung auf Touch-Geräten (`ui/touch.js`, `ui/phoneui.js`)
@@ -127,4 +131,4 @@ Die **dynamische Musik** hat drei Schichten (Drone, Spannungs-Cluster, Jagd-Osti
 Der Xbox-Controller läuft über die Gamepad-API. Jede Aktion hat eine frei belegbare Taste, Menüs und Dialoge haben eine eigene Fokus-Steuerung. Runde Totzone, einstellbare Empfindlichkeit, Vibration und eine abschaltbare Zielhilfe. Die Anzeige wechselt automatisch zwischen Tasten- und Knopfsymbolen, je nachdem, was zuletzt benutzt wurde.
 
 ### Leistung
-Statisches Batching nach Material und Chunk, ein fester Licht-Pool, Schatten nur für die Taschenlampe, gecachte Texturen und drei Qualitätsstufen (Pixelratio, Schattenauflösung, Lichtanzahl, Grid-Schatten, MSAA, Bloom, Dichte der Raumdetails). Dazu kommen die dynamische Auflösung und ein Animations-LOD: Zombies weiter als 24 m von der Kamera werden nur in jedem dritten Bild animiert (mit aufsummierter Zeit, damit nichts ruckelt). Laufzeit-Decals (Einschusslöcher, Blut) sind auf 60 begrenzt, die ältesten verschwinden.
+Statisches Batching nach Material und Chunk, ein fester Licht-Pool, Schatten nur für die Taschenlampe, gecachte Texturen und vier Qualitätsstufen (Pixelratio, Schattenauflösung, Lichtanzahl, Grid-Schatten, MSAA, Bloom, Dichte der Raumdetails). Dazu kommen die dynamische Auflösung und ein Animations-LOD: Zombies weiter als 24 m von der Kamera werden nur in jedem dritten Bild animiert (mit aufsummierter Zeit, damit nichts ruckelt). Laufzeit-Decals (Einschusslöcher, Blut) sind auf 60 begrenzt, die ältesten verschwinden.

@@ -113,12 +113,12 @@ await page.evaluate(() => {
   };
   A.tick = () => { const gm = g(); if (gm.phone.incoming && Math.random() < 0.3) gm.tap('KeyE'); if (gm.docs.isOpen()) gm.docs.close(); if (gm.qte && Math.random() < 0.5) gm.tap(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); if (gm.camView) gm.tap('KeyE'); if (gm.modal === 'choice' && gm.hud.choiceState) { const st = gm.hud.choiceState; gm.hud.choiceState = null; st.done(A.choicePick ? A.choicePick(st.options) : st.options[0].id); } };
   // Verteidigung wie ein geübter Mensch: Verfolger auf kurze Distanz anvisieren (mit Reaktionszeit und Zielfehler), schießen, sich verbinden
-  A.shots = 0; A.minHp = 100;
+  A.shots = 0; A.minHp = 100; A._blind = new Map();
   A.glass = (ax, az, bx, bz) => { const G = g().level.grid, n = Math.ceil(Math.hypot(bx - ax, bz - az) * 4); for (let i = 1; i < n; i++) if (G.has(Math.floor(ax + (bx - ax) * i / n), Math.floor(az + (bz - az) * i / n), 32)) return true; return false; };   // Panzerglas dazwischen: nicht schießen
   A.defend = (gm, range = 9, next = null) => {
     const p = gm.player, w = gm.weapon; A.minHp = Math.min(A.minHp, p.hp);
     let best = null, bd = range;
-    for (const z of gm.zombies) { if (!z.alive || z.dead || z.def.protect || z.def.type === 'koloss' || !['chase', 'attack', 'alert', 'search'].includes(z.state)) continue; const d = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z); let rg = range; if (next) { const a = Math.atan2(z.pos.x - p.pos.x, z.pos.z - p.pos.z) - Math.atan2(next.x + 0.5 - p.pos.x, next.y + 0.5 - p.pos.z); if (Math.cos(a) > 0.8) rg = 7; } if (d < rg && (!best || d < bd) && gm.level.grid.los(p.pos.x, p.pos.z, z.pos.x, z.pos.z) && !A.glass(p.pos.x, p.pos.z, z.pos.x, z.pos.z)) { bd = d; best = z; } }
+    for (const z of gm.zombies) { if (!z.alive || z.dead || z.def.protect || z.def.type === 'koloss' || (A._blind.get(z) || 0) > gm.time || !['chase', 'attack', 'alert', 'search'].includes(z.state)) continue; const d = Math.hypot(z.pos.x - p.pos.x, z.pos.z - p.pos.z); let rg = range; if (next) { const a = Math.atan2(z.pos.x - p.pos.x, z.pos.z - p.pos.z) - Math.atan2(next.x + 0.5 - p.pos.x, next.y + 0.5 - p.pos.z); if (Math.cos(a) > 0.8) rg = 7; } if (d < rg && (!best || d < bd) && gm.level.grid.los(p.pos.x, p.pos.z, z.pos.x, z.pos.z) && !A.glass(p.pos.x, p.pos.z, z.pos.x, z.pos.z)) { bd = d; best = z; } }
     if (best && bd > 4.5 && p.hp < 45 && !p.heal && ['medkit', 'bandage'].some((k) => gm.inventory.count(k) > 0)) { gm.input.keys.delete('KeyS'); gm.tap('KeyH'); return true; }
     if (best && w.has && (w.mag > 0 || w.reserve > 0) && !p.heal) {
       A._react = (A._react || 0) + 1 / 30;
@@ -126,7 +126,10 @@ await page.evaluate(() => {
       const tx = best.pos.x, ty = best.pos.y + (best.type.crawl ? 0.3 : bd < 5.5 ? 1.58 : 1.25), tz = best.pos.z, e = 0.028 * Math.sin(gm.time * 2.3);
       p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + e; p.pitch = Math.atan2(ty - (p.pos.y + p.eyeHeight), bd) + e * 0.6;
       gm.input.keys.add('AimHold'); w.aimT = Math.min(1, A._react * 3);
-      if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true); w.fire(gm.input); if (w.mag < m) A.shots++; A._gap = 0; }
+      if (A._react > 0.45 && w.cool <= 0 && !w.reloading && (A._gap = (A._gap || 0) + 1 / 30) > 0.35) { const m = w.mag; p.updateCamera(0); gm.camera.updateMatrixWorld(true);
+        // Steht etwas dazwischen (Geländer, Kiste, Pfeiler), wartet ein Mensch mit dem Schuss
+        const o = gm.camera.position.clone(), dir = gm.camera.getWorldDirection(o.clone()); if (w._rayHit(o, dir, 30).t < Math.hypot(tx - o.x, ty - o.y, tz - o.z) - 0.45) { A._blind.set(best, gm.time + 1); A.blocked = (A.blocked || 0) + 1; return false; }
+        w.fire(gm.input); if (w.mag < m) A.shots++; A._gap = 0; }
       return true;
     }
     A._react = 0; gm.input.keys.delete('KeyS'); gm.input.keys.delete('AimHold');
@@ -219,7 +222,7 @@ async function runChapter(ch, first = true) {
   const t1 = await page.evaluate(() => window.NWO.time || 0);
   console.log(`Spielzeit Autopilot ${ch}: ${((t1 - t0) / 60).toFixed(1)} min`);
   console.log('Grafikspeicher: ' + await page.evaluate(() => { const i = window.NWO.renderer.r.info; return `${i.memory.geometries} Geometrien, ${i.memory.textures} Texturen, ${i.programs.length} Shader`; }));   // wächst das über die Kapitel, gibt ein Abschnitt etwas nicht frei
-  if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse, ${AUTO.looted || 0} Fundstücke, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
+  if (args.includes('--fight')) console.log('Kampfbilanz: ' + await page.evaluate(() => `${AUTO.shots} Schüsse (${NWO.stats.hits} Treffer, ${NWO.stats.heads} Kopf, ${NWO.stats.kills} erledigt, ${AUTO.blocked || 0}× verdeckt), ${AUTO.looted || 0} Fundstücke, ${AUTO.evades || 0}× ausgewichen, geringstes Leben ${Math.round(AUTO.minHp)}, übrig ${NWO.weapon.mag}+${NWO.weapon.reserve} Schuss, ${['bandage', 'medkit', 'pills'].map((k) => k + ' ' + NWO.inventory.count(k)).join(', ')}`));
   TIMES.push([ch, (t1 - t0) / 60]);
   return ok;
 }

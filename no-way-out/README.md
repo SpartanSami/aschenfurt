@@ -78,7 +78,7 @@ Läuft das Spiel in einem eingebetteten Fenster, kann der Browser Controller spe
 
 ## 🧟 Was das Spiel ausmacht
 
-- **Eine Glock, wenig Munition.** Sami war Polizist. Seine Glock 17 liegt beim Erwachen neben dem Telefon, mit einem halb vollen Magazin. Unterwegs findet er Patronen: in jedem Abschnitt vier Schachteln (Mittel: zusammen rund 370 Schuss im ganzen Spiel, vorher rund 210). Ein Kopftreffer tötet sofort, am Körper braucht es vier Treffer (Mittel). Jeder Schuss ist laut und lockt alles in der Nähe an. Schleichen, Verstecken, Ablenken mit Würfen und Türen bleiben deshalb wichtig.
+- **Eine Glock, wenig Munition.** Sami war Polizist. Seine Glock 17 liegt beim Erwachen neben dem Telefon, mit einem halb vollen Magazin. Unterwegs findet er Patronen: in jedem Abschnitt drei bis sieben Schachteln (Mittel: zusammen rund 490 Schuss im ganzen Spiel). Ein Kopftreffer tötet sofort, am Körper braucht es vier Treffer (Mittel). Jeder Schuss ist laut und lockt alles in der Nähe an. Schleichen, Verstecken, Ablenken mit Würfen und Türen bleiben deshalb wichtig.
 - **Zombie-KI mit sieben Kernzuständen** (Ruhe, Patrouille, Untersuchen, Alarm, Verfolgung, Suche, Rückkehr) sowie Angriff, Packen, Taumeln, Tür einschlagen, Versteck prüfen, Schlafen und Aufstehen. Die Wahrnehmung hängt von Sichtfeld, Entfernung, Licht, Bewegung, Haltung und der Taschenlampe ab. Geräusche breiten sich entlang der Gänge aus, Wände und Türen dämpfen sie.
 - **Verstecke ohne Garantie:** Spinde, unter Betten, hinter Fahrzeugen und Containern. Wer beim Verstecken gesehen wird oder zu laut atmet, wird herausgezogen.
 - **Dezente Daueranzeige:** zwei schmale Balken für Gesundheit und Ausdauer, die Zahl der Heilmittel, der Munitionszähler und das aktuelle Ziel. Alles ist blass und wird nur bei Änderungen kurz hell.
@@ -107,6 +107,7 @@ Läuft das Spiel in einem eingebetteten Fenster, kann der Browser Controller spe
 
 - **Engine:** three.js (WebGL 2) mit eigener Spiel-Architektur in modularem JavaScript. Mit esbuild wird daraus eine Datei gebündelt. Unreal Engine 5 ließ sich in der Cloud-Entwicklungsumgebung nicht betreiben. Die Browser-Lösung ist außerdem ohne Installation sofort spielbar.
 - **Oberflächen und Modelle:** Foto-Texturen und 3D-Modelle von Poly Haven und ambientCG (freie Lizenz CC0), dazu Schilder, Bildschirme und Dokumente, die das Spiel selbst zeichnet. Zombies, Mine, İlyas und Samis Hände sind eigene, im Code geformte Figuren mit Kleidung, Gesicht und Haaren. Alle Quellen stehen in [`CREDITS.md`](CREDITS.md).
+- **Himmel und Stadt:** Im Hochhaus und im Finale steht eine ganze brennende Stadt am Horizont, mit Wolken, Rauchsäulen, Wetterleuchten, Suchscheinwerfern und dem Fluss unter der Alten Brücke. Sie entsteht komplett auf der Grafikkarte und passt beim Gehen richtig in der Perspektive.
 - **Bild:** Umgebungsverdeckung, Spiegelungen auf nassen und glatten Böden, Leuchten, weiche Schatten, Nebel, Staub, Regen auf der Linse und Farblook je Kapitel.
 - **Licht:** Ein Pool echter Punktlichter wird den relevantesten Leuchten zugewiesen. Ein Shader-Patch prüft jede Lampe über das Weltraster gegen Wände, sodass kein Licht durch Mauern dringt. Dazu kommt weiches Umgebungslicht pro Raum, und die Taschenlampe wirft Schatten.
 - **Sichtbarer Lichtkegel:** Im Strahl der Taschenlampe leuchtet Schwebstaub auf, dazu ein schwacher Lichtschaft. Beides endet an der ersten Wand in Strahlrichtung. Die Berechnung läuft vollständig auf der Grafikkarte.
@@ -129,6 +130,8 @@ node tools/playtest.mjs all --god --seq        # gesamte Kampagne am Stück
 CHOICE=hope node tools/playtest.mjs ch5 --god  # Finale mit bestimmter Entscheidung (hope|ilyas|sami|call)
 node tools/safes.mjs        # prüft Hinweise, Codes und Inhalt der fünf Tresore
 node tools/padtest.mjs spiel # Controller-Test mit simuliertem Xbox-Controller
+node tools/touchtest.mjs     # Handy-Test mit simulierten Berührungen (915×412)
+node tools/playtest.mjs ch2 --fight            # wie oben, aber verwundbar: der Autopilot kämpft, heilt und weicht aus
 node tools/map.mjs ch3      # Draufsicht eines Levels als PNG (tools/out)
 ```
 

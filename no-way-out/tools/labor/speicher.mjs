@@ -1,0 +1,18 @@
+// Wächst der Speicher beim Spielen? Lässt das Spiel in echter Zeit laufen und schreibt alle paar Sekunden mit:
+// JS-Speicher nach Aufräumen, Geometrien/Texturen, Arbeitsspeicher der Browser-Prozesse, Zahl der Bilder.
+// node tools/labor/speicher.mjs <kapitel> <qualität> <sekunden> [--still]   (--still: Bilder berechnen, aber Seite nicht zusammensetzen)
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), [ch = 'ch1', q = 'medium', sec = '50'] = process.argv.slice(2), still = process.argv.includes('--still');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const srv = http.createServer((a, r) => { const p = path.join(root, decodeURIComponent(a.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }); await new Promise((r) => srv.listen(0, r));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 400, height: 225 } });
+await pg.addInitScript((s) => localStorage.setItem('nwo.settings.v1', JSON.stringify({ quality: s })), q); if (still) await pg.addInitScript(() => { const st = document.createElement('style'); st.textContent = 'canvas{display:none!important}'; document.addEventListener('DOMContentLoaded', () => document.head.append(st)); });
+await pg.goto(`http://localhost:${srv.address().port}/index.html?debug`); await pg.waitForFunction(() => window.NWO); const cdp = await pg.context().newCDPSession(pg);
+await pg.evaluate((c) => { const g = window.NWO; g.noAutoPause = true; g.godMode = true; window.__n = 0; const r = g.render.bind(g); g.render = (d) => { window.__n++; r(d); }; g.startChapter(c); }, ch); await pg.waitForFunction(() => window.NWO.mode === 'play', null, { timeout: 90000 });
+const rss = () => { const me = process.pid, all = execSync('ps -eo pid,ppid,rss,args').toString().split('\n').map((l) => l.trim().split(/\s+/)); const kids = new Set([String(me)]); for (let i = 0; i < 6; i++) for (const p of all) if (kids.has(p[1])) kids.add(p[0]); const s = { seite: 0, grafik: 0, browser: 0 }; for (const p of all) if (kids.has(p[0]) && /chrome/.test(p[3] || '')) { const a = p.join(' '); s[/type=renderer/.test(a) ? 'seite' : /type=gpu/.test(a) ? 'grafik' : 'browser'] += p[2] / 1024; } return Object.entries(s).map(([k, v]) => `${k} ${Math.round(v)}`).join(', '); };
+const T = Date.now(); while (Date.now() - T < sec * 1000) {
+  await cdp.send('HeapProfiler.collectGarbage'); const m = await pg.evaluate(() => { const i = window.NWO.renderer.r.info; window.NWO.player.yaw += 0.7; return [Math.round(performance.memory.usedJSHeapSize / 1e6), i.memory.geometries, i.memory.textures, window.__n]; });
+  console.log(`${String(Math.round((Date.now() - T) / 1000)).padStart(3)} s · JS ${m[0]} MB · ${m[1]} Geometrien, ${m[2]} Texturen · Bild ${m[3]} · Arbeitsspeicher MB: ${rss()}`); await pg.waitForTimeout(8000);
+}
+await b.close(); srv.close();

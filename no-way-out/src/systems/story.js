@@ -125,7 +125,8 @@ export class Story {
     const run = async () => {
       for (const ln of lines) await this.playLine(ln, o);
     };
-    if (o.parallel) return run();
+    // Durchsagen im Hintergrund wartet oft niemand ab: Abbruch beim Kapitelwechsel ist dann kein Fehler
+    if (o.parallel) { const p = run(); p.catch((e) => { if (!(e instanceof Cancelled)) console.error('[Story] Durchsage', e); }); return p; }
     const p = this.lineQueue.then(run, run);
     this.lineQueue = p.catch(() => {});
     return p;

@@ -259,7 +259,7 @@ export default {
         await c.wait(0.8);
         await c.lines([{ s: 'mine', t: 'Sie kommen aus dem Wasser! Lauf!' }]);
         const t = g.difficulty.chaseTime;
-        const knapp = c.knapp(); for (const id of knapp ? ['zd_1', 'zd_2', 'zp_w'] : ['zd_1', 'zd_2', 'zp_w', 'zd_3', 'zd_4']) { const z = c.zombie(id); if (z) z.forceChase(); await c.wait(0.7 * t); }
+        const knapp = c.knapp(), alle = g.difficulty.id === 'hard' ? ['zd_1', 'zd_2', 'zp_w', 'zd_3', 'zd_4'] : ['zd_1', 'zd_2', 'zd_3']; for (const id of knapp ? alle.slice(0, 2) : alle) { const z = c.zombie(id); if (z) z.forceChase(); await c.wait(0.7 * t); }
         await c.wait(1.0 * t);
         c.unlock('schott'); c.open('schott');
         c.sound('slide_door', [42.9, 1.2, 11.5], { vol: 1 });

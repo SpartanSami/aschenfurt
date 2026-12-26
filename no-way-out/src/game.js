@@ -450,7 +450,7 @@ export class Game {
   resume() {
     if (this.mode !== 'paused') return;
     this.menu.hideAll();
-    this.mode = 'play'; this._resumeT = performance.now(); this.input.consume('pause');   // derselbe Tastendruck darf nicht gleich wieder pausieren
+    this.mode = 'play'; this.input.consume('pause');   // derselbe Tastendruck darf nicht gleich wieder pausieren
     this.audio.resume();
     this.input.requestLock();
     this.last = performance.now();
@@ -839,7 +839,7 @@ export class Game {
           if (inp.pressed('interact') || inp.rawPressed('Enter')) { inp.consume('interact'); this.hud.choiceState = null; cs.confirm(); }
         }
       }
-      else if (inp.pressed('pause') && !this.camView && !this.qte && performance.now() - (this._resumeT || 0) > 250) { this._allowUnlock = true; this.input.exitLock(); this.pause(); }
+      else if (inp.pressed('pause') && !this.camView && !this.qte) { this._allowUnlock = true; this.input.exitLock(); this.pause(); }
       else if (this.camView) {
         this._updateCams();
         for (const l of this.level.lifts) l.update(dt, this);

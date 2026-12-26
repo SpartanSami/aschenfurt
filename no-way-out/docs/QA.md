@@ -82,13 +82,16 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 | Fünf Tresore (`tools/safes.mjs`) | ✅ Hinweise lesbar, falscher Code bleibt zu, richtiger öffnet, Inhalt kommt an, Erfolg „Panzerknacker“ |
 | Xbox-Controller, simuliert (`tools/padtest.mjs`) | @@PAD@@ |
 | Touch-Steuerung nach dem Umbau (Pixel-Größe quer) | @@TOUCH@@ |
-| Sichtberechnung (was hinter Wänden liegt, wird nicht gezeichnet) | @@VIS@@ |
+| Sichtberechnung (was hinter Wänden liegt, wird nicht gezeichnet) | ✅ 210 Vergleichsbilder an zufälligen Stellen (106 mit geschlossenen Türen in allen zehn Abschnitten, 104 mit offenen in neun): mit und ohne Sichtberechnung kein einziges abweichendes Bild. Gespart wird viel: im Krankenhaus im Schnitt 211 statt 1 078 Zeichenaufrufe, im Hochhaus 510 statt 1 402. |
 | Stimmen von Mine, İlyas, Kowalski, Funk | ✅ gemessen: Sprechtempo 14–16 Zeichen/s, gleiche Lautheit, Tonhöhe passend zur Figur · ⚠️ nicht angehört. Fünf Zeilen fehlen noch (Untertitel vorhanden) |
 | Mund bewegt sich zur Stimme, Stimme kommt vom Ort der Figur | ✅ Pegel und Position geprüft |
 | Shader vorab übersetzen (Ladebildschirm) | @@WARM@@ |
 | Ausgelieferte Einzeldatei | @@FILE@@ |
 
 ## Behobene Fehler (Auswahl)
+- **Esc im Pausenmenü setzte das Spiel fort und pausierte es im selben Moment wieder.** Danach war der Mauszeiger eingefangen, obwohl das Menü offen war. Derselbe Tastendruck zählt jetzt nur noch einmal, und ein zu spät eingefangener Zeiger wird im Menü sofort freigegeben.
+- **Heller Spalt über Außentüren** (Kapitel 5): Über der Haustür Nr. 17 und der Apotheke fehlte die Wand bis zum Dach. Mit dem neuen Himmel dahinter fiel das auf.
+- **Pumpwerk (2·2) war ohne Unverwundbarkeit deutlich schwerer als alle anderen Abschnitte.** Vor dem Becken liegen jetzt ein Verbandskasten und Munition, auf „Mittel“ kommen bei der Flucht drei statt fünf Verfolger aus dem Wasser. Bei fast leerem Magazin schicken Institut und Pumpwerk noch weniger Gegner.
 - **Drei Sprechszenen brachen ab** (Vorraum im Institut, Fernsehwand in der Passage, Lautsprecher in der Stadt): Nach dem Einbau der räumlichen Stimmen kam eine Positionsangabe in anderer Form an und löste einen Skriptfehler aus. Der Autopilot fand das, behoben.
 - **Hochhaus:** Die Fassadengondel war nur durch ein 13 cm hohes Geländer erreichbar, die Außentreppe zum Keller hatte eine unsichtbare Decke. Beides behoben, der Abschnitt ist durchspielbar. Nach dem Laden an zwei Speicherpunkten stand noch das alte Ziel da, und İlyas blieb zurück; auch das stimmt jetzt.
 - Der Angriff während der Gondelfahrt war auf „Mittel“ kaum zu überleben. Es greifen weniger Gegner gleichzeitig an, bei wenig Munition noch weniger.
@@ -128,19 +131,23 @@ Getestet wurde automatisiert in einem Headless-Chromium mit Software-Rendering (
 - Ein patrouillierender Zombie im Zellentrakt überforderte die emotionale Elif-Szene und wurde ersetzt.
 - Kapitel 5 und das Parkhaus waren zu dunkel, die Umgebungshelligkeit wurde angehoben.
 
-## Render-Last (Mittel, typische Ansichten)
-| Kapitel | Draw-Calls | Dreiecke |
-|---|---|---|
-| 1 Krankenhaus | ~640 | ~38 000 |
-| 2 Forschung | ~660 | ~37 000 |
-| 3 Parkhaus | ~600 | ~67 000 |
-| 4 U-Bahn | ~440 | ~26 000 |
-| 5 Stadt | 450–740 | 38 000–60 000 |
-| 1·2 Notaufnahme | 535–770 | 40 000–55 000 |
-| 2·2 Pumpwerk | ~400 | ~29 000 |
-| 4·2 Linden-Passage | 300–970 | 30 000–89 000 |
+## Render-Last (Stufe „Mittel“, ganzes Bild mit Schatten und Vorab-Durchgängen)
+Gemessen mit `node tools/labor/last.mjs medium` an typischen Stellen.
 
-Die Schaufensterpuppen der Linden-Passage werden zu wenigen Meshes zusammengefasst (vorher bis zu ~1180 Draw-Calls). Das ist für aktuelle Desktop-GPUs unkritisch. Auf schwachen Laptops hilft die Grafikstufe „Niedrig“.
+| Abschnitt | Zeichenaufrufe | Dreiecke |
+|---|---|---|
+| 1 Krankenhaus | 314–575 | 125 000–221 000 |
+| 1·2 Notaufnahme (Start) | 69 | 27 000 |
+| 2 Forschung | 235–781 | 130 000–134 000 |
+| 2·2 Pumpwerk | 458–463 | 219 000 |
+| 2·3 Sektion C | 383 | 87 000 |
+| 3 Parkhaus | 449 | 416 000 |
+| 3·2 Hochhaus | 193 | 91 000 |
+| 4 U-Bahn | 645 | 201 000 |
+| 4·2 Linden-Passage | 542 | 473 000 |
+| 5 Stadt | @@CH5@@ |
+
+Der Arbeitsspeicher bleibt beim Spielen konstant (`tools/labor/speicher.mjs`, 40 s Echtzeit in Kapitel 1: JS-Speicher durchgehend 92 MB).
 
 ## Spielzeit
 Der Autopilot braucht für die gesamte Kampagne **rund 32 Minuten reine Spielzeit** (letzter Lauf nach der Überarbeitung, Produktions-Build: 1: 4,0 · 1·2: 3,3 · 2: 4,3 · 2·2: 4,9 · 3: 4,6 · 4: 3,9 · 4·2: 2,9 · 5: 3,9 Minuten; in 1·2 und 2·2 wartet er Patrouillen ab). Er rennt sonst unsichtbar die kürzesten Wege ab, stirbt nie und liest Dokumente nicht. Das ist eine Untergrenze. Für menschliche Spieler ergibt sich daraus die Schätzung von etwa 1,5 bis 2 Stunden. Gemessen wurde das nicht.
